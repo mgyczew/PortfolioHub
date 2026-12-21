@@ -19,8 +19,10 @@ public sealed class SsoLaunchService(IConfiguration configuration)
     public bool HasCredentials(ProjectDefinition project)
     {
         var secret = configuration[$"Wake:Sso:{project.Id}:SharedSecret"];
+        var hasSubject = project.Id == "course-platform" ||
+                         !string.IsNullOrWhiteSpace(configuration[$"Wake:Sso:{project.Id}:Username"]);
         return project.SsoEndpoint is not null &&
-               !string.IsNullOrWhiteSpace(configuration[$"Wake:Sso:{project.Id}:Username"]) &&
+               hasSubject &&
                !string.IsNullOrWhiteSpace(secret) &&
                Encoding.UTF8.GetByteCount(secret) >= 32;
     }
@@ -31,7 +33,9 @@ public sealed class SsoLaunchService(IConfiguration configuration)
             return null;
 
         var now = DateTimeOffset.UtcNow;
-        var subject = configuration[$"Wake:Sso:{project.Id}:Username"]!;
+        var subject = project.Id == "course-platform"
+            ? "TestUser"
+            : configuration[$"Wake:Sso:{project.Id}:Username"]!;
         var secret = configuration[$"Wake:Sso:{project.Id}:SharedSecret"]!;
         var header = Base64UrlEncode(JsonSerializer.SerializeToUtf8Bytes(new { alg = "HS256", typ = "JWT" }, JsonOptions));
         var payload = Base64UrlEncode(JsonSerializer.SerializeToUtf8Bytes(new
