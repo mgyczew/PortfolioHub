@@ -31,6 +31,10 @@ public sealed class ProjectsService : IProjectsService
                 (!Uri.TryCreate(project.RepoUrl, UriKind.Absolute, out var repoUri) ||
                  (repoUri.Scheme != Uri.UriSchemeHttp && repoUri.Scheme != Uri.UriSchemeHttps)))
                 throw new InvalidDataException($"Project '{project.Id}' has an invalid repository URL.");
+            if (!string.IsNullOrWhiteSpace(project.SsoEndpoint) &&
+                (!Uri.TryCreate(project.SsoEndpoint, UriKind.Absolute, out var ssoUri) ||
+                 ssoUri.Scheme != Uri.UriSchemeHttps))
+                throw new InvalidDataException($"Project '{project.Id}' must have an absolute HTTPS SSO endpoint.");
         }
 
         _projects = projects;

@@ -56,30 +56,42 @@ Domyślne wartości można nadpisać standardowymi zmiennymi środowiskowymi ASP
 - `Wake__BackgroundIntervalMinutes` — odstęp między pingami w tle (domyślnie 10 minut).
 - `Wake__ActiveWindowMinutes` — czas aktywności odwiedzających, w którym pingowanie w tle jest dozwolone (domyślnie 30 minut).
 - `ASPNETCORE_HTTP_PORTS` — port nasłuchiwania (kontener domyślnie używa `8080`). Można go nadpisać zmienną `ASPNETCORE_URLS`.
-- `Wake__Credentials__course-platform__Username` — login/e-mail aplikacji Course Platform.
-- `Wake__Credentials__course-platform__Password` — hasło aplikacji Course Platform.
-- `Wake__Credentials__escape-room__Username` — login/e-mail aplikacji Escape Room.
-- `Wake__Credentials__escape-room__Password` — hasło aplikacji Escape Room.
-- `Wake__Credentials__tender-ai__Username` — login formularzowy aplikacji Tender AI.
-- `Wake__Credentials__tender-ai__Password` — hasło formularzowe aplikacji Tender AI.
-- `Wake__Credentials__warehouse-optimizer__Username` — login aplikacji Warehouse Optimizer.
-- `Wake__Credentials__warehouse-optimizer__Password` — hasło aplikacji Warehouse Optimizer.
 
-Nie zapisuj danych logowania w `projects.json` ani w `appsettings.json`. Ustaw je jako tajne zmienne środowiskowe w Renderze lub lokalnie przed uruchomieniem aplikacji:
+Login testowy SSO domyślnie ma wartość `TestUser`; można go zmienić odpowiednią zmienną `Username`.
 
-```powershell
-$env:Wake__Credentials__escape-room__Username = "login"
-$env:Wake__Credentials__escape-room__Password = "haslo"
-$env:Wake__Credentials__tender-ai__Username = "login"
-$env:Wake__Credentials__tender-ai__Password = "haslo"
-$env:Wake__Credentials__warehouse-optimizer__Username = "login"
-$env:Wake__Credentials__warehouse-optimizer__Password = "haslo"
-dotnet run
-```
+- `Wake__Sso__course-platform__SharedSecret` i opcjonalnie `Wake__Sso__course-platform__Username`
+- `Wake__Sso__escape-room__SharedSecret` i opcjonalnie `Wake__Sso__escape-room__Username`
+- `Wake__Sso__tender-ai__SharedSecret` i opcjonalnie `Wake__Sso__tender-ai__Username`
+- `Wake__Sso__warehouse-optimizer__SharedSecret` i opcjonalnie `Wake__Sso__warehouse-optimizer__Username`
 
-Course Platform loguje się przez endpoint backendu `/api/auth/login` z polem `email`. Escape Room loguje się przez `/api/auth/login-identifier` z polem `identifier`. Tender AI i Warehouse Optimizer używają swoich formularzy logowania. Gdy login lub hasło nie jest skonfigurowane, status projektu będzie `Zaloguj się` zamiast `Błąd`; właściwy błąd pozostanie widoczny, gdy dane są wpisane, ale aplikacja odrzuci logowanie lub nie odpowie.
+Nie zapisuj sekretów w `projects.json` ani `appsettings.json`. Używaj odrębnego, niskoprzywilejowanego konta `TestUser` w każdej aplikacji; hub nie tworzy kont i nie przechowuje haseł.
 
 Pingowanie w tle rozpoczyna się dopiero po wejściu na stronę główną i trwa wyłącznie, gdy taki odwiedzający pojawił się w ostatnim oknie aktywności.
+
+## Jednorazowe logowanie SSO do projektów testowych
+
+Karty Course Platform, Escape Room, Tender AI i Warehouse Optimizer obsługują przygotowany przepływ SSO. Konto `TestUser` należy najpierw utworzyć w każdej aplikacji docelowej i nadać mu wyłącznie uprawnienia demonstracyjne. Gdy w Portfolio Hub skonfigurujesz sekret, przycisk karty przejdzie przez `/launch/{id}`: Hub tworzy podpisany HS256 JWT ważny 60 sekund i wysyła go do endpointu docelowego metodą POST, bez umieszczania tokenu w URL.
+
+W usłudze Portfolio Hub w Renderze ustaw dla każdej aplikacji osobny, losowy sekret o długości co najmniej 32 znaków (możesz wygenerować 64 znaki poleceniem `openssl rand -hex 32`). Skopiuj tę samą wartość do Environment Variables odpowiadającej aplikacji docelowej:
+
+- `Wake__Sso__course-platform__SharedSecret` i `Wake__Sso__course-platform__Username` (`TestUser`)
+- `Wake__Sso__escape-room__SharedSecret` i `Wake__Sso__escape-room__Username` (`TestUser`)
+- `Wake__Sso__tender-ai__SharedSecret` i `Wake__Sso__tender-ai__Username` (`TestUser`)
+- `Wake__Sso__warehouse-optimizer__SharedSecret` i `Wake__Sso__warehouse-optimizer__Username` (`TestUser`)
+
+Nie używaj jednego sekretu współdzielonego przez wszystkie aplikacje i nie commituj go do repozytorium. Dopóki aplikacja docelowa nie ma endpointu SSO, przycisk prowadzi do zwykłej strony logowania. Po wdrożeniu endpointu `/sso/consume` w docelowej aplikacji i ustawieniu sekretu link zacznie inicjować SSO.
+
+### Co dodać w każdej aplikacji docelowej
+
+1. Dodaj `POST /sso/consume`, przyjmujący pole formularza `ticket` (`application/x-www-form-urlencoded`).
+2. Zweryfikuj podpis JWT HS256 stałoczasowo, `iss=PortfolioHub`, `aud` równe ID aplikacji (`course-platform`, `escape-room`, `tender-ai` lub `warehouse-optimizer`), `iat` oraz `exp` (60 sekund). Sekret pobierz ze zmiennej środowiskowej aplikacji docelowej, np. `PORTFOLIO_HUB_SSO_SECRET`; wartość musi być identyczna jak odpowiednie `Wake__Sso__<id>__SharedSecret` w Portfolio Hub.
+3. Atomowo zapisz `jti` jako zużyte i odrzuć ponowne użycie. Przechowuj zużyte `jti` do wygaśnięcia biletu (np. Redis lub baza danych; pamięć wystarczy wyłącznie dla jednej instancji i resetuje się po restarcie).
+4. Użyj `sub` wyłącznie do wskazania istniejącego konta demonstracyjnego `TestUser` — nie przyjmuj z biletu roli ani uprawnień. Odrzuć użytkowników innych niż dozwolony testowy.
+5. Utwórz zwykłą sesję i przekieruj na główny ekran. Escape Room, Tender AI i Warehouse Optimizer mogą ustawić dokładnie takie samo bezpieczne ciasteczko sesyjne, jak po standardowym logowaniu (`HttpOnly`, `Secure`, odpowiednie `SameSite`). Nie loguj biletu; endpoint musi działać wyłącznie po HTTPS.
+
+**Course Platform ma inny model sesji:** frontend trzyma `authToken` i `authUser` w `localStorage`, więc backend callback nie może sam ustawić tej sesji ciasteczkiem. Po poprawnej walidacji `POST /sso/consume` backend powinien utworzyć losowy, jednorazowy kod wymiany ważny maksymalnie 60 sekund, przekierować do frontendu `/sso/callback?code=...`, a frontend ma wymienić kod przez uwierzytelniony endpoint backendu. Kod wymiany musi zostać unieważniony atomowo po pierwszym użyciu; endpoint wymiany zwraca ten sam kształt odpowiedzi co istniejące logowanie, a callback zapisuje `authToken`/`authUser` tym samym mechanizmem co obecne logowanie, po czym czyści URL i przechodzi do aplikacji.
+
+Adresy callbacków są już wpisane w `projects.json`; Course Platform callback jest na backendzie `courseplatform-p8b0.onrender.com`, pozostałe na domenach samych aplikacji. Ta zmiana dodaje stronę startową SSO w Portfolio Hub, ale **nie modyfikuje osobnych repozytoriów aplikacji docelowych**. Linki zaczną logować automatycznie dopiero po wdrożeniu opisanych endpointów i skonfigurowaniu tych samych sekretów po obu stronach.
 
 ## Statystyki odwiedzin
 

@@ -18,9 +18,7 @@
     "repoUrl": null,
     "screenshot": null,
     "enabled": true,
-    "authType": "form",
-    "loginUrl": "https://courseplatform-p8b0.onrender.com/api/auth/login",
-    "loginFieldName": "email"
+    "ssoEndpoint": "https://courseplatform-p8b0.onrender.com/sso/consume"
   },
   {
     "id": "escape-room",
@@ -31,9 +29,7 @@
     "repoUrl": null,
     "screenshot": null,
     "enabled": true,
-    "authType": "form",
-    "loginUrl": "/api/auth/login-identifier",
-    "loginFieldName": "identifier"
+    "ssoEndpoint": "https://escaperoom-front.onrender.com/sso/consume"
   },
   {
     "id": "python-dashboard",
@@ -56,8 +52,7 @@
     "repoUrl": null,
     "screenshot": null,
     "enabled": true,
-    "authType": "form",
-    "loginUrl": "/login"
+    "ssoEndpoint": "https://tenderai-my2w.onrender.com/sso/consume"
   },
   {
     "id": "warehouse-optimizer",
@@ -68,7 +63,6 @@
     "repoUrl": null,
     "screenshot": null,
     "enabled": true,
-    "authType": "form",
-    "loginUrl": "/api/login"
+    "ssoEndpoint": "https://warehouseoptimizer.onrender.com/sso/consume"
   }
 ]

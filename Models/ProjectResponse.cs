@@ -8,4 +8,6 @@ public sealed record ProjectResponse(
     IReadOnlyList<string> Tech,
     string Url,
     string? RepoUrl,
-    string? Screenshot);
+    string? Screenshot,
+    string OpenUrl,
+    bool LoginRequired);

@@ -17,3 +17,9 @@ POST {{baseUrl}}/api/wake/ucze-sie-z-toba
 
 ### Unknown project IDs are rejected
 POST {{baseUrl}}/api/wake/not-configured
+
+### Visit analytics
+GET {{baseUrl}}/api/analytics
+
+### Start SSO login for a project (requires its shared secret)
+GET {{baseUrl}}/launch/escape-room

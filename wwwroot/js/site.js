@@ -29,7 +29,9 @@ function renderProjects(statuses = []) {
   grid.replaceChildren();
 
   for (const project of projects) {
-    const status = statusById.get(project.id)?.status ?? 'sleeping';
+    const status = project.loginRequired
+      ? 'login_required'
+      : statusById.get(project.id)?.status ?? 'sleeping';
     const card = makeElement('article', 'project-card');
     if (project.screenshot) {
       const image = makeElement('img', 'project-image');
@@ -60,10 +62,15 @@ function renderProjects(statuses = []) {
 
     const actions = makeElement('div', 'project-actions');
     const openLink = makeElement('a', 'open-link', 'Otwórz ↗');
-    openLink.href = project.url;
+    openLink.href = project.openUrl ?? project.url;
     openLink.target = '_blank';
     openLink.rel = 'noopener noreferrer';
-    openLink.title = status === 'up' ? 'Otwórz aplikację' : 'Pierwsze wejście może potrwać do minuty, gdy aplikacja się uruchamia';
+    openLink.title = project.loginRequired
+      ? 'Zaloguj się do aplikacji; automatyczne SSO nie jest skonfigurowane'
+      : status === 'up' ? 'Otwórz aplikację' : 'Pierwsze wejście może potrwać do minuty, gdy aplikacja się uruchamia';
+    if (project.loginRequired) {
+      openLink.textContent = 'Zaloguj się ↗';
+    }
     actions.append(openLink);
 
     const repoLink = makeElement('a', 'repo-link', 'Kod ↗');

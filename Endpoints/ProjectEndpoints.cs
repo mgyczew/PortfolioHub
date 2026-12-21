@@ -7,10 +7,12 @@ public static class ProjectEndpoints
 {
     public static void MapProjectEndpoints(this WebApplication app)
     {
-        app.MapGet("/api/projects", (IProjectsService projectsService) =>
+        app.MapGet("/api/projects", (IProjectsService projectsService, SsoLaunchService ssoLaunchService) =>
                 TypedResults.Ok(projectsService.GetEnabledProjects().Select(project =>
                     new ProjectResponse(project.Id, project.Name, project.Description, project.Tech,
-                        project.Url, project.RepoUrl, project.Screenshot)).ToArray()))
+                        project.Url, project.RepoUrl, project.Screenshot,
+                        ssoLaunchService.GetLaunchPath(project) ?? project.Url,
+                        project.SsoEndpoint is not null && !ssoLaunchService.HasCredentials(project))).ToArray()))
             .WithName("GetProjects")
             .WithSummary("List enabled portfolio projects")
             .Produces<ProjectResponse[]>(StatusCodes.Status200OK);
@@ -39,5 +41,30 @@ public static class ProjectEndpoints
             .WithName("GetProjectStatuses")
             .WithSummary("Get current in-memory project wake statuses")
             .Produces<ProjectStatusResponse[]>(StatusCodes.Status200OK);
+
+        app.MapGet("/launch/{id}", LaunchProject)
+            .WithName("LaunchProjectWithSso")
+            .WithSummary("Sign a one-time SSO ticket and POST it to a configured project endpoint")
+            .Produces(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound);
+    }
+
+    private static IResult LaunchProject(
+        string id,
+        IProjectsService projectsService,
+        SsoLaunchService ssoLaunchService,
+        HttpContext context)
+    {
+        var project = projectsService.GetEnabledProject(id);
+        var document = project is null ? null : ssoLaunchService.CreateDocument(project);
+        if (document is null)
+            return TypedResults.NotFound();
+
+        context.Response.Headers["Cache-Control"] = "no-store, no-cache, max-age=0";
+        context.Response.Headers["Pragma"] = "no-cache";
+        context.Response.Headers["Referrer-Policy"] = "no-referrer";
+        context.Response.Headers["Content-Security-Policy"] =
+            $"default-src 'none'; script-src 'nonce-{document.Nonce}'; form-action {document.AllowedOrigin}; base-uri 'none'; frame-ancestors 'none'";
+        return TypedResults.Content(document.Html, "text/html; charset=utf-8");
     }
 }

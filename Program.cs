@@ -14,6 +14,7 @@ builder.Services.AddSingleton<IProjectsService, ProjectsService>();
 builder.Services.AddSingleton<IWakeService, WakeService>();
 builder.Services.AddSingleton<PortfolioActivity>();
 builder.Services.AddSingleton<VisitTracker>();
+builder.Services.AddSingleton<SsoLaunchService>();
 builder.Services.AddHostedService<WakeBackgroundService>();
 
 var wakeTimeoutSeconds = builder.Configuration.GetValue("Wake:TimeoutSeconds", 90);
