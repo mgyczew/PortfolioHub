@@ -60,6 +60,8 @@ Domyślne wartości można nadpisać standardowymi zmiennymi środowiskowymi ASP
 - `Wake__Credentials__escape-room__Password` — hasło HTTP Basic Auth dla projektu Escape Room.
 - `Wake__Credentials__tender-ai__Username` — login formularzowy aplikacji Tender AI.
 - `Wake__Credentials__tender-ai__Password` — hasło formularzowe aplikacji Tender AI.
+- `Wake__Credentials__warehouse-optimizer__Username` — login aplikacji Warehouse Optimizer.
+- `Wake__Credentials__warehouse-optimizer__Password` — hasło aplikacji Warehouse Optimizer.
 
 Nie zapisuj danych logowania w `projects.json` ani w `appsettings.json`. Ustaw je jako tajne zmienne środowiskowe w Renderze lub lokalnie przed uruchomieniem aplikacji:
 
@@ -68,9 +70,11 @@ $env:Wake__Credentials__escape-room__Username = "login"
 $env:Wake__Credentials__escape-room__Password = "haslo"
 $env:Wake__Credentials__tender-ai__Username = "login"
 $env:Wake__Credentials__tender-ai__Password = "haslo"
+$env:Wake__Credentials__warehouse-optimizer__Username = "login"
+$env:Wake__Credentials__warehouse-optimizer__Password = "haslo"
 dotnet run
 ```
 
-Escape Room używa HTTP Basic Auth (`authType: "basic"`). Tender AI używa logowania formularzowego (`authType: "form"` i `loginUrl: "/login"`). Aby przy budzeniu Tender AI nie otrzymywać statusu `error`, ustaw oba tajne wariables środowiskowe `Wake__Credentials__tender-ai__Username` i `Wake__Credentials__tender-ai__Password` w konfiguracji Render usługi Portfolio Hub.
+Escape Room używa HTTP Basic Auth (`authType: "basic"`). Tender AI używa logowania formularzowego (`authType: "form"` i `loginUrl: "/login"`). Warehouse Optimizer używa tego samego typu z endpointem `/api/login`. Aby przy budzeniu chronionych aplikacji nie otrzymywać statusu `error`, ustaw ich tajne zmienne środowiskowe w konfiguracji Render usługi Portfolio Hub.
 
 Pingowanie w tle rozpoczyna się dopiero po wejściu na stronę główną i trwa wyłącznie, gdy taki odwiedzający pojawił się w ostatnim oknie aktywności. Nie jest używana baza danych; statusy są przechowywane w pamięci i resetują się przy restarcie.

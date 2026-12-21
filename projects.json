@@ -54,5 +54,17 @@
     "enabled": true,
     "authType": "form",
     "loginUrl": "/login"
+  },
+  {
+    "id": "warehouse-optimizer",
+    "name": "Warehouse Optimizer",
+    "description": "Optymalizacja rozmieszczenia towarów i wizualizacja magazynu w 3D.",
+    "tech": ["Python", "FastAPI", "3D"],
+    "url": "https://warehouseoptimizer.onrender.com/",
+    "repoUrl": null,
+    "screenshot": null,
+    "enabled": true,
+    "authType": "form",
+    "loginUrl": "/api/login"
   }
 ]
