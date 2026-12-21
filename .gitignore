@@ -9,8 +9,5 @@
 *.userosscache
 *.sln.docstates
 
-# Docker
-.dockerignore
-
 # ASP.NET secrets
 secrets.json
