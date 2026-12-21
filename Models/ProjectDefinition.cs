@@ -8,4 +8,6 @@ public sealed record ProjectDefinition(
     string Url,
     string? RepoUrl = null,
     string? Screenshot = null,
-    bool Enabled = true);
+    bool Enabled = true,
+    string? AuthType = null,
+    string? LoginUrl = null);

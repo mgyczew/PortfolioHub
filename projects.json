@@ -27,6 +27,32 @@
     "url": "https://escaperoom-front.onrender.com",
     "repoUrl": null,
     "screenshot": null,
-    "enabled": true
+    "enabled": true,
+    "authType": "basic",
+    "loginUrl": null
+  },
+  {
+    "id": "python-dashboard",
+    "name": "Python Dashboard",
+    "description": "Centrum analizy danych i monitorowania aktywności klientów.",
+    "tech": ["Python", "Dashboard"],
+    "url": "https://pythonpage.onrender.com/",
+    "repoUrl": null,
+    "screenshot": null,
+    "enabled": true,
+    "authType": null,
+    "loginUrl": null
+  },
+  {
+    "id": "tender-ai",
+    "name": "Tender AI",
+    "description": "Analiza dokumentów przetargowych za pomocą sztucznej inteligencji.",
+    "tech": ["Python", "AI", "FastAPI"],
+    "url": "https://tenderai-my2w.onrender.com/",
+    "repoUrl": null,
+    "screenshot": null,
+    "enabled": true,
+    "authType": "form",
+    "loginUrl": "/login"
   }
 ]
