@@ -59,9 +59,9 @@ Domyślne wartości można nadpisać standardowymi zmiennymi środowiskowymi ASP
 - `ASPNETCORE_HTTP_PORTS` — port nasłuchiwania (kontener domyślnie używa `8080`). Można go nadpisać zmienną `ASPNETCORE_URLS`.
 - `Data__DatabasePath` — ścieżka do pliku SQLite (domyślnie w Dockerze `/var/data/portfoliohub.db`; lokalnie `App_Data/portfoliohub.db`). Na Renderze ustaw dysk trwały zamontowany w `/var/data`.
 
-Login testowy SSO domyślnie ma wartość `TestUser`; można go zmienić odpowiednią zmienną `Username`.
+Dla Course Platform subject SSO jest zawsze `TestUser`; pozostałe chronione projekty mogą nadpisać nazwę użytkownika zmienną `Username`.
 
-- `Wake__Sso__course-platform__SharedSecret` i opcjonalnie `Wake__Sso__course-platform__Username`
+- `Wake__Sso__course-platform__SharedSecret` (`sub` jest zawsze `TestUser`)
 - `Wake__Sso__escape-room__SharedSecret` i opcjonalnie `Wake__Sso__escape-room__Username`
 - `Wake__Sso__tender-ai__SharedSecret` i opcjonalnie `Wake__Sso__tender-ai__Username`
 - `Wake__Sso__warehouse-optimizer__SharedSecret` i opcjonalnie `Wake__Sso__warehouse-optimizer__Username`
@@ -72,16 +72,19 @@ Pingowanie w tle rozpoczyna się dopiero po wejściu na stronę główną i trwa
 
 ## Jednorazowe logowanie SSO do projektów testowych
 
-Karty Course Platform, Escape Room, Tender AI i Warehouse Optimizer obsługują przygotowany przepływ SSO. Konto `TestUser` należy najpierw utworzyć w każdej aplikacji docelowej i nadać mu wyłącznie uprawnienia demonstracyjne. Gdy w Portfolio Hub skonfigurujesz sekret, przycisk karty przejdzie przez `/launch/{id}`: Hub tworzy podpisany HS256 JWT z `iss=PortfolioHub`, właściwym `aud`, `iat`, `exp` (ważność 60 sekund) i nowym losowym `jti` dla każdego logowania. Dla Course Platform `sub` jest zawsze równy `TestUser`. Hub wysyła JWT w polu formularza `ticket` przez POST `application/x-www-form-urlencoded`; sekret służy tylko do podpisu i nigdy nie jest wysyłany. Ticket nie trafia do nagłówka Authorization ani do URL.
+Karty Course Platform, Escape Room, Tender AI i Warehouse Optimizer obsługują przygotowany przepływ SSO. Konto `TestUser` należy najpierw skonfigurować w aplikacji docelowej i nadać mu wyłącznie uprawnienia demonstracyjne. Gdy w Portfolio Hub skonfigurujesz sekret, przycisk karty przejdzie przez `/launch/{id}`: Hub tworzy podpisany HS256 JWT z `iss=PortfolioHub`, właściwym `aud`, `iat`, `exp` (ważność 60 sekund) i nowym losowym `jti` dla każdego logowania. Dla Course Platform `sub` jest zawsze `TestUser`.
+Hub wysyła JWT w polu formularza `ticket` przez POST `application/x-www-form-urlencoded`; sekret służy tylko do podpisu i nigdy nie jest wysyłany. Ticket nie trafia do nagłówka Authorization ani do URL.
 
 W usłudze Portfolio Hub w Renderze ustaw dla każdej aplikacji osobny, losowy sekret o długości co najmniej 32 znaków (możesz wygenerować 64 znaki poleceniem `openssl rand -hex 32`). Skopiuj tę samą wartość do Environment Variables odpowiadającej aplikacji docelowej:
 
-- `Wake__Sso__course-platform__SharedSecret` (`sub` jest na stałe `TestUser`; zmienna `Wake__Sso__course-platform__Username` nie zmienia claimu)
+- `Wake__Sso__course-platform__SharedSecret` (`sub=TestUser`; bez osobnej zmiennej username w Portfolio Hub)
 - `Wake__Sso__escape-room__SharedSecret` i `Wake__Sso__escape-room__Username` (`TestUser`)
 - `Wake__Sso__tender-ai__SharedSecret` i `Wake__Sso__tender-ai__Username` (`TestUser`)
 - `Wake__Sso__warehouse-optimizer__SharedSecret` i `Wake__Sso__warehouse-optimizer__Username` (`TestUser`)
 
-Nie używaj jednego sekretu współdzielonego przez wszystkie aplikacje i nie commituj go do repozytorium. Dopóki aplikacja docelowa nie ma endpointu SSO, przycisk prowadzi do zwykłej strony logowania. Po wdrożeniu endpointu `/sso/consume` w docelowej aplikacji i ustawieniu sekretu link zacznie inicjować SSO.
+W backendzie Course Platform pozostaw `PortfolioHubSso__AllowedSubject=TestUser`. `PortfolioHubSso__DemoUserEmail` wskazuje istniejące konto, do którego backend mapuje subject; jeśli konto demo ma adres `demo@courseplatform.local`, ustaw tę zmienną w Course Platform na ten adres. W Portfolio Hub dla Course Platform potrzebny jest tylko `Wake__Sso__course-platform__SharedSecret`.
+
+Nie używaj jednego sekretu współdzielonego przez wszystkie aplikacje i nie commituj go do repozytorium. Dopóki aplikacja docelowa nie ma endpointu `/sso/consume`, przycisk prowadzi do zwykłej strony logowania. Po wdrożeniu endpointu i ustawieniu sekretu link zacznie inicjować SSO.
 
 ### Co dodać w każdej aplikacji docelowej
 
@@ -94,6 +97,8 @@ Nie używaj jednego sekretu współdzielonego przez wszystkie aplikacje i nie co
 **Course Platform ma inny model sesji:** frontend trzyma `authToken` i `authUser` w `localStorage`, więc backend callback nie może sam ustawić tej sesji ciasteczkiem. `POST /sso/consume` przyjmuje wyłącznie pole formularza `ticket`, weryfikuje JWT i tworzy losowy, jednorazowy kod wymiany ważny maksymalnie 60 sekund. Następnie backend przekierowuje przeglądarkę do frontendu `/sso/callback?code=...`. Frontend wysyła kod do backendu przez `POST /sso/exchange` z JSON-em `{"code":"..."}` — kodu nie wysyła w URL ani nagłówku Authorization. Backend atomowo unieważnia kod przy pierwszym użyciu i zwraca ten sam kształt odpowiedzi co zwykłe logowanie. Callback zapisuje `authToken`/`authUser` tym samym mechanizmem co zwykłe logowanie, czyści URL i przechodzi do aplikacji. Ticket, sekret podpisujący ani `authToken` nie są wymieniane w żądaniu do `/sso/exchange`.
 
 Adresy callbacków są już wpisane w `projects.json`; Course Platform callback jest na backendzie `courseplatform-p8b0.onrender.com`, pozostałe na domenach samych aplikacji. Ta zmiana dodaje stronę startową SSO w Portfolio Hub, ale **nie modyfikuje osobnych repozytoriów aplikacji docelowych**. Linki zaczną logować automatycznie dopiero po wdrożeniu opisanych endpointów i skonfigurowaniu tych samych sekretów po obu stronach.
+
+Kafelek Course Platform pokazuje dostępność aplikacji, a nie to, czy konto demo jest zalogowane. Hub budzi projekty żądaniem HTTP i monitoruje ich wynik przez `GET /api/status` (odświeżanie co 3 sekundy, aż aplikacja odpowie albo wystąpi błąd). Przy błędzie połączenia kafelek pokazuje status błędu; sprawdzanie statusu logowania nie jest potrzebne.
 
 ## Statystyki odwiedzin
 

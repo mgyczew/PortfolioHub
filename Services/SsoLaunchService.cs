@@ -8,6 +8,7 @@ namespace PortfolioHub.Services;
 
 public sealed class SsoLaunchService(IConfiguration configuration)
 {
+    private const string Issuer = "PortfolioHub";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan TicketLifetime = TimeSpan.FromSeconds(60);
 
@@ -40,7 +41,7 @@ public sealed class SsoLaunchService(IConfiguration configuration)
         var header = Base64UrlEncode(JsonSerializer.SerializeToUtf8Bytes(new { alg = "HS256", typ = "JWT" }, JsonOptions));
         var payload = Base64UrlEncode(JsonSerializer.SerializeToUtf8Bytes(new
         {
-            iss = configuration["Wake:Sso:Issuer"] ?? "PortfolioHub",
+            iss = Issuer,
             aud = project.Id,
             sub = subject,
             iat = now.ToUnixTimeSeconds(),

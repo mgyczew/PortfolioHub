@@ -6,7 +6,7 @@ GET {{baseUrl}}/healthz
 ### Enabled projects
 GET {{baseUrl}}/api/projects
 
-### Current statuses
+### Current project availability statuses
 GET {{baseUrl}}/api/status
 
 ### Wake all configured projects
