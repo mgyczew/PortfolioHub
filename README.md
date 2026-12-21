@@ -56,5 +56,17 @@ Domyślne wartości można nadpisać standardowymi zmiennymi środowiskowymi ASP
 - `Wake__BackgroundIntervalMinutes` — odstęp między pingami w tle (domyślnie 10 minut).
 - `Wake__ActiveWindowMinutes` — czas aktywności odwiedzających, w którym pingowanie w tle jest dozwolone (domyślnie 30 minut).
 - `ASPNETCORE_HTTP_PORTS` — port nasłuchiwania (kontener domyślnie używa `8080`). Można go nadpisać zmienną `ASPNETCORE_URLS`.
+- `Wake__Credentials__escape-room__Username` — login HTTP Basic Auth dla projektu Escape Room.
+- `Wake__Credentials__escape-room__Password` — hasło HTTP Basic Auth dla projektu Escape Room.
+
+Nie zapisuj danych logowania w `projects.json` ani w `appsettings.json`. Ustaw je jako tajne zmienne środowiskowe w Renderze lub lokalnie przed uruchomieniem aplikacji:
+
+```powershell
+$env:Wake__Credentials__escape-room__Username = "login"
+$env:Wake__Credentials__escape-room__Password = "haslo"
+dotnet run
+```
+
+Jeśli aplikacja używa logowania formularzowego zamiast HTTP Basic Auth, zmienne nie zostaną zastosowane automatycznie. Najpierw sprawdź typ ochrony w ustawieniach aplikacji Escape Room.
 
 Pingowanie w tle rozpoczyna się dopiero po wejściu na stronę główną i trwa wyłącznie, gdy taki odwiedzający pojawił się w ostatnim oknie aktywności. Nie jest używana baza danych; statusy są przechowywane w pamięci i resetują się przy restarcie.

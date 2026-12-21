@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Net.Http.Headers;
+using System.Text;
 using PortfolioHub.Models;
 
 namespace PortfolioHub.Services;
@@ -7,6 +9,7 @@ namespace PortfolioHub.Services;
 public sealed class WakeService(
     IProjectsService projectsService,
     IHttpClientFactory httpClientFactory,
+    IConfiguration configuration,
     ILogger<WakeService> logger) : IWakeService
 {
     private readonly ConcurrentDictionary<string, ProjectStatusResponse> _statuses = new(StringComparer.OrdinalIgnoreCase);
@@ -59,8 +62,17 @@ public sealed class WakeService(
         var stopwatch = Stopwatch.StartNew();
         try
         {
+            using var request = new HttpRequestMessage(HttpMethod.Get, project.Url);
+            var username = configuration[$"Wake:Credentials:{project.Id}:Username"];
+            var password = configuration[$"Wake:Credentials:{project.Id}:Password"];
+            if (!string.IsNullOrWhiteSpace(username) && !string.IsNullOrWhiteSpace(password))
+            {
+                var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{username}:{password}"));
+                request.Headers.Authorization = new AuthenticationHeaderValue("Basic", encoded);
+            }
+
             using var response = await httpClientFactory.CreateClient("ProjectWake")
-                .GetAsync(project.Url, HttpCompletionOption.ResponseHeadersRead);
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
             stopwatch.Stop();
             var status = response.IsSuccessStatusCode ? "up" : "error";
             _statuses[project.Id] = new ProjectStatusResponse(

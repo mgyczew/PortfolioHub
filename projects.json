@@ -18,5 +18,15 @@
     "repoUrl": null,
     "screenshot": null,
     "enabled": true
+  },
+  {
+    "id": "escape-room",
+    "name": "Escape Room",
+    "description": "Laboratorium Profesora — Labirynt 99 Pokoi. Odkrywaj wspomnienia i rozwiązuj zagadki.",
+    "tech": ["Frontend", "Escape Room"],
+    "url": "https://escaperoom-front.onrender.com",
+    "repoUrl": null,
+    "screenshot": null,
+    "enabled": true
   }
 ]
