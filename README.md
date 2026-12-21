@@ -1,0 +1,60 @@
+# Portfolio Hub
+
+Portfolio Michała z kartami aplikacji hostowanych na Render.com. Przy wejściu na stronę hub wysyła żądania budzące skonfigurowane projekty; aplikacje otwierają się w osobnych kartach.
+
+## Uruchomienie lokalne
+
+Wymagany .NET 10 SDK.
+
+```powershell
+dotnet run
+```
+
+Adres lokalny zostanie wyświetlony w konsoli (domyślnie `http://localhost:5075`). Aplikacja odczytuje `projects.json` z katalogu projektu. Edycje pliku wymagają ponownego uruchomienia aplikacji.
+
+### Docker
+
+```powershell
+docker build -t portfolio-hub .
+docker run --rm -p 8080:8080 portfolio-hub
+```
+
+Następnie otwórz `http://localhost:8080`.
+
+## Dodawanie projektu
+
+Dodaj obiekt do tablicy w `projects.json`:
+
+```json
+{
+  "id": "moj-projekt",
+  "name": "Mój projekt",
+  "description": "Krótki opis aplikacji.",
+  "tech": [".NET", "JavaScript"],
+  "url": "https://moja-aplikacja.onrender.com/",
+  "repoUrl": "https://github.com/uzytkownik/repozytorium",
+  "screenshot": "/img/moj-projekt.png",
+  "enabled": true
+}
+```
+
+`id` musi być unikalne; `url` musi być bezwzględnym adresem HTTP(S). `repoUrl` i `screenshot` są opcjonalne. Umieść zrzuty ekranu w `wwwroot/img`. Ustaw `enabled` na `false`, aby ukryć projekt i wyłączyć jego pingowanie bez usuwania konfiguracji.
+
+## Wdrożenie na Render
+
+1. Wypchnij repozytorium do GitHub.
+2. W Render wybierz **New → Web Service**, połącz repozytorium i wybierz **Docker** jako środowisko.
+3. Wskaż główny katalog repozytorium; Render zbuduje dostarczony `Dockerfile`.
+4. Serwis nasłuchuje na porcie `8080`. Ustaw Health Check Path na `/healthz`.
+5. Wdróż usługę. Po uruchomieniu sprawdź adres Render i skonfiguruj swoje linki GitHub/LinkedIn w `wwwroot/index.html`.
+
+## Konfiguracja
+
+Domyślne wartości można nadpisać standardowymi zmiennymi środowiskowymi ASP.NET Core:
+
+- `Wake__TimeoutSeconds` — timeout żądania budzącego (domyślnie 90 sekund).
+- `Wake__BackgroundIntervalMinutes` — odstęp między pingami w tle (domyślnie 10 minut).
+- `Wake__ActiveWindowMinutes` — czas aktywności odwiedzających, w którym pingowanie w tle jest dozwolone (domyślnie 30 minut).
+- `ASPNETCORE_HTTP_PORTS` — port nasłuchiwania (kontener domyślnie używa `8080`). Można go nadpisać zmienną `ASPNETCORE_URLS`.
+
+Pingowanie w tle rozpoczyna się dopiero po wejściu na stronę główną i trwa wyłącznie, gdy taki odwiedzający pojawił się w ostatnim oknie aktywności. Nie jest używana baza danych; statusy są przechowywane w pamięci i resetują się przy restarcie.

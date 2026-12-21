@@ -1,0 +1,179 @@
+const grid = document.querySelector('#projects-grid');
+const wakeAllButton = document.querySelector('#wake-all');
+const progressPanel = document.querySelector('#wake-progress');
+const progressLabel = document.querySelector('#progress-label');
+const progressCount = document.querySelector('#progress-count');
+const progressFill = document.querySelector('#progress-fill');
+const statusLabels = {
+  sleeping: { text: 'Śpi', icon: '🔴' },
+  waking: { text: 'Budzi się', icon: '🟡' },
+  up: { text: 'Działa', icon: '🟢' },
+  error: { text: 'Błąd', icon: '⚠️' }
+};
+let projects = [];
+let pollTimer = null;
+let isWaking = false;
+
+document.querySelector('#year').textContent = new Date().getFullYear();
+
+function makeElement(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+function renderProjects(statuses = []) {
+  const statusById = new Map(statuses.map(status => [status.id, status]));
+  grid.replaceChildren();
+
+  for (const project of projects) {
+    const status = statusById.get(project.id)?.status ?? 'sleeping';
+    const card = makeElement('article', 'project-card');
+    if (project.screenshot) {
+      const image = makeElement('img', 'project-image');
+      image.src = project.screenshot;
+      image.alt = `Zrzut ekranu aplikacji ${project.name}`;
+      image.loading = 'lazy';
+      card.append(image);
+    } else {
+      const placeholder = makeElement('div', 'project-image-placeholder', '</>');
+      placeholder.setAttribute('aria-hidden', 'true');
+      card.append(placeholder);
+    }
+
+    const body = makeElement('div', 'project-body');
+    const topline = makeElement('div', 'project-topline');
+    topline.append(makeElement('h3', '', project.name));
+    const badge = makeElement('span', 'status-badge');
+    badge.dataset.status = status;
+    badge.setAttribute('aria-label', `Status: ${statusLabels[status]?.text ?? status}`);
+    badge.append(makeElement('span', '', statusLabels[status]?.icon ?? '⚪'));
+    badge.append(document.createTextNode(statusLabels[status]?.text ?? status));
+    topline.append(badge);
+    body.append(topline, makeElement('p', 'project-description', project.description));
+
+    const tags = makeElement('div', 'tech-tags');
+    for (const tech of project.tech ?? []) tags.append(makeElement('span', 'tech-tag', tech));
+    body.append(tags);
+
+    const actions = makeElement('div', 'project-actions');
+    const openLink = makeElement('a', 'open-link', 'Otwórz ↗');
+    openLink.href = project.url;
+    openLink.target = '_blank';
+    openLink.rel = 'noopener noreferrer';
+    openLink.title = status === 'up' ? 'Otwórz aplikację' : 'Pierwsze wejście może potrwać do minuty, gdy aplikacja się uruchamia';
+    actions.append(openLink);
+
+    const repoLink = makeElement('a', 'repo-link', 'Kod ↗');
+    repoLink.href = project.repoUrl ?? '#';
+    repoLink.target = '_blank';
+    repoLink.rel = 'noopener noreferrer';
+    repoLink.hidden = !project.repoUrl;
+    if (project.repoUrl) actions.append(repoLink);
+
+    const refresh = makeElement('button', 'refresh-button', '↻');
+    refresh.type = 'button';
+    refresh.setAttribute('aria-label', `Odśwież status projektu ${project.name}`);
+    refresh.title = 'Obudź / odśwież status';
+    refresh.addEventListener('click', () => wakeProject(project.id, refresh));
+    actions.append(refresh);
+    body.append(actions);
+    card.append(body);
+    grid.append(card);
+  }
+}
+
+function updateProgress(statuses) {
+  const upCount = statuses.filter(status => status.status === 'up').length;
+  const total = projects.length;
+  progressPanel.hidden = total === 0;
+  progressCount.textContent = `${upCount} z ${total}`;
+  progressLabel.textContent = isWaking && statuses.some(status => status.status === 'waking')
+    ? `Obudzono ${upCount} z ${total} aplikacji`
+    : `Obudzono ${upCount} z ${total} aplikacji`;
+  progressFill.style.width = `${total ? (upCount / total) * 100 : 0}%`;
+}
+
+async function getStatuses() {
+  const response = await fetch('/api/status', { cache: 'no-store' });
+  if (!response.ok) throw new Error('Nie udało się pobrać statusów.');
+  const statuses = await response.json();
+  renderProjects(statuses);
+  updateProgress(statuses);
+  return statuses;
+}
+
+function startPolling(targetId = null) {
+  if (pollTimer) clearInterval(pollTimer);
+  isWaking = true;
+  wakeAllButton.disabled = true;
+
+  const poll = async () => {
+    try {
+      const statuses = await getStatuses();
+      const relevantStatuses = targetId
+        ? statuses.filter(status => status.id === targetId)
+        : statuses;
+      const finished = relevantStatuses.every(status => status.status === 'up' || status.status === 'error');
+      if (finished) stopPolling();
+    } catch (error) {
+      progressLabel.textContent = error.message;
+      stopPolling();
+    }
+  };
+
+  pollTimer = setInterval(poll, 3000);
+  poll();
+}
+
+function stopPolling() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = null;
+  isWaking = false;
+  wakeAllButton.disabled = false;
+}
+
+async function wakeAll() {
+  wakeAllButton.disabled = true;
+  progressPanel.hidden = projects.length === 0;
+  progressLabel.textContent = 'Wysyłanie próśb o uruchomienie…';
+  try {
+    const response = await fetch('/api/wake', { method: 'POST' });
+    if (!response.ok) throw new Error('Nie udało się uruchomić projektów.');
+    startPolling();
+  } catch (error) {
+    progressLabel.textContent = error.message;
+    wakeAllButton.disabled = false;
+  }
+}
+
+async function wakeProject(id, button) {
+  button.disabled = true;
+  try {
+    const response = await fetch(`/api/wake/${encodeURIComponent(id)}`, { method: 'POST' });
+    if (!response.ok) throw new Error('Nie udało się uruchomić projektu.');
+    startPolling(id);
+  } catch (error) {
+    progressPanel.hidden = false;
+    progressLabel.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function initialize() {
+  try {
+    const response = await fetch('/api/projects');
+    if (!response.ok) throw new Error('Nie udało się załadować projektów.');
+    projects = await response.json();
+    renderProjects();
+    wakeAllButton.addEventListener('click', wakeAll);
+    await wakeAll();
+  } catch (error) {
+    grid.replaceChildren(makeElement('p', 'error-message', error.message));
+    wakeAllButton.disabled = false;
+  }
+}
+
+initialize();

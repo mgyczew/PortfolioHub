@@ -1,0 +1,19 @@
+@baseUrl = http://localhost:5075
+
+### Health check
+GET {{baseUrl}}/healthz
+
+### Enabled projects
+GET {{baseUrl}}/api/projects
+
+### Current statuses
+GET {{baseUrl}}/api/status
+
+### Wake all configured projects
+POST {{baseUrl}}/api/wake
+
+### Wake a configured project by ID
+POST {{baseUrl}}/api/wake/ucze-sie-z-toba
+
+### Unknown project IDs are rejected
+POST {{baseUrl}}/api/wake/not-configured

@@ -1,0 +1,22 @@
+[
+  {
+    "id": "ucze-sie-z-toba",
+    "name": "Uczę się z Tobą",
+    "description": "Nauka polskiego alfabetu dla dzieci i rodziców.",
+    "tech": [".NET", "Edukacja"],
+    "url": "https://learnwithme-yp6a.onrender.com/",
+    "repoUrl": null,
+    "screenshot": null,
+    "enabled": true
+  },
+  {
+    "id": "course-platform",
+    "name": "Course Platform",
+    "description": "Frontend platformy kursowej.",
+    "tech": ["Frontend", "JavaScript"],
+    "url": "https://courseplatformfront.onrender.com/",
+    "repoUrl": null,
+    "screenshot": null,
+    "enabled": true
+  }
+]
