@@ -44,25 +44,39 @@ public static class ProjectEndpoints
 
         app.MapGet("/launch/{id}", LaunchProject)
             .WithName("LaunchProjectWithSso")
-            .WithSummary("Sign a one-time SSO ticket and POST it to a configured project endpoint")
+            .WithSummary("Wake the configured project backend, then sign and POST a one-time SSO ticket")
             .Produces(StatusCodes.Status200OK)
-            .Produces(StatusCodes.Status404NotFound);
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
     }
 
-    private static IResult LaunchProject(
+    private static async Task<IResult> LaunchProject(
         string id,
         IProjectsService projectsService,
         SsoLaunchService ssoLaunchService,
-        HttpContext context)
+        HttpContext context,
+        CancellationToken cancellationToken)
     {
         var project = projectsService.GetEnabledProject(id);
-        var document = project is null ? null : ssoLaunchService.CreateDocument(project);
-        if (document is null)
+        if (project is null || !ssoLaunchService.HasCredentials(project))
             return TypedResults.NotFound();
 
         context.Response.Headers["Cache-Control"] = "no-store, no-cache, max-age=0";
         context.Response.Headers["Pragma"] = "no-cache";
         context.Response.Headers["Referrer-Policy"] = "no-referrer";
+
+        if (!await ssoLaunchService.WakeBackendAsync(project, cancellationToken))
+        {
+            return TypedResults.Problem(
+                statusCode: StatusCodes.Status503ServiceUnavailable,
+                title: "Nie udało się połączyć z backendem projektu.",
+                detail: "Backend nie odpowiedział podczas uruchamiania. Spróbuj ponownie za chwilę.");
+        }
+
+        var document = ssoLaunchService.CreateDocument(project);
+        if (document is null)
+            return TypedResults.NotFound();
+
         context.Response.Headers["Content-Security-Policy"] =
             $"default-src 'none'; script-src 'nonce-{document.Nonce}'; form-action {document.AllowedOrigin}; base-uri 'none'; frame-ancestors 'none'";
         return TypedResults.Content(document.Html, "text/html; charset=utf-8");

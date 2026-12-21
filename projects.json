@@ -18,7 +18,8 @@
     "repoUrl": null,
     "screenshot": null,
     "enabled": true,
-    "ssoEndpoint": "https://courseplatform-p8b0.onrender.com/sso/consume"
+    "ssoEndpoint": "https://courseplatform-p8b0.onrender.com/sso/consume",
+    "wakeUrl": "https://courseplatform-p8b0.onrender.com/"
   },
   {
     "id": "escape-room",

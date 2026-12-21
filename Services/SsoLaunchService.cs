@@ -6,7 +6,10 @@ using PortfolioHub.Models;
 
 namespace PortfolioHub.Services;
 
-public sealed class SsoLaunchService(IConfiguration configuration)
+public sealed class SsoLaunchService(
+    IConfiguration configuration,
+    IHttpClientFactory httpClientFactory,
+    ILogger<SsoLaunchService> logger)
 {
     private const string Issuer = "PortfolioHub";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -26,6 +29,43 @@ public sealed class SsoLaunchService(IConfiguration configuration)
                hasSubject &&
                !string.IsNullOrWhiteSpace(secret) &&
                Encoding.UTF8.GetByteCount(secret) >= 32;
+    }
+
+    public async Task<bool> WakeBackendAsync(ProjectDefinition project, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(project.WakeUrl))
+            return true;
+
+        try
+        {
+            var client = httpClientFactory.CreateClient("ProjectWake");
+            using var response = await client.GetAsync(
+                project.WakeUrl,
+                HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken);
+            if (response.IsSuccessStatusCode)
+                return true;
+
+            logger.LogWarning(
+                "Backend wake request for project {ProjectId} returned HTTP {StatusCode}",
+                project.Id,
+                (int)response.StatusCode);
+            return false;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException exception)
+        {
+            logger.LogWarning(exception, "Backend wake request timed out for project {ProjectId}", project.Id);
+            return false;
+        }
+        catch (HttpRequestException exception)
+        {
+            logger.LogWarning(exception, "Backend wake request failed for project {ProjectId}", project.Id);
+            return false;
+        }
     }
 
     public SsoLaunchDocument? CreateDocument(ProjectDefinition project)

@@ -35,6 +35,10 @@ public sealed class ProjectsService : IProjectsService
                 (!Uri.TryCreate(project.SsoEndpoint, UriKind.Absolute, out var ssoUri) ||
                  ssoUri.Scheme != Uri.UriSchemeHttps))
                 throw new InvalidDataException($"Project '{project.Id}' must have an absolute HTTPS SSO endpoint.");
+            if (!string.IsNullOrWhiteSpace(project.WakeUrl) &&
+                (!Uri.TryCreate(project.WakeUrl, UriKind.Absolute, out var wakeUri) ||
+                 wakeUri.Scheme != Uri.UriSchemeHttps))
+                throw new InvalidDataException($"Project '{project.Id}' must have an absolute HTTPS wake URL.");
         }
 
         _projects = projects;

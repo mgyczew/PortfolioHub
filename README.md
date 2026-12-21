@@ -34,11 +34,12 @@ Dodaj obiekt do tablicy w `projects.json`:
   "url": "https://moja-aplikacja.onrender.com/",
   "repoUrl": "https://github.com/uzytkownik/repozytorium",
   "screenshot": "/img/moj-projekt.png",
-  "enabled": true
+  "enabled": true,
+  "wakeUrl": "https://moj-backend.onrender.com/"
 }
 ```
 
-`id` musi być unikalne; `url` musi być bezwzględnym adresem HTTP(S). `repoUrl` i `screenshot` są opcjonalne. Umieść zrzuty ekranu w `wwwroot/img`. Ustaw `enabled` na `false`, aby ukryć projekt i wyłączyć jego pingowanie bez usuwania konfiguracji.
+`id` musi być unikalne; `url` musi być bezwzględnym adresem HTTP(S). `repoUrl`, `screenshot` i `wakeUrl` są opcjonalne. `wakeUrl` to dodatkowy adres HTTPS do budzenia osobnego backendu przed frontendem (np. dla Course Platform). Umieść zrzuty ekranu w `wwwroot/img`. Ustaw `enabled` na `false`, aby ukryć projekt i wyłączyć jego pingowanie bez usuwania konfiguracji.
 
 ## Wdrożenie na Render
 
@@ -98,7 +99,7 @@ Nie używaj jednego sekretu współdzielonego przez wszystkie aplikacje i nie co
 
 Adresy callbacków są już wpisane w `projects.json`; Course Platform callback jest na backendzie `courseplatform-p8b0.onrender.com`, pozostałe na domenach samych aplikacji. Ta zmiana dodaje stronę startową SSO w Portfolio Hub, ale **nie modyfikuje osobnych repozytoriów aplikacji docelowych**. Linki zaczną logować automatycznie dopiero po wdrożeniu opisanych endpointów i skonfigurowaniu tych samych sekretów po obu stronach.
 
-Kafelek Course Platform pokazuje dostępność aplikacji, a nie to, czy konto demo jest zalogowane. Hub budzi projekty żądaniem HTTP i monitoruje ich wynik przez `GET /api/status` (odświeżanie co 3 sekundy, aż aplikacja odpowie albo wystąpi błąd). Przy błędzie połączenia kafelek pokazuje status błędu; sprawdzanie statusu logowania nie jest potrzebne.
+Kafelek Course Platform pokazuje dostępność aplikacji, a nie to, czy konto demo jest zalogowane. Dla tego projektu `wakeUrl` wskazuje osobny backend (`https://courseplatform-p8b0.onrender.com/`): hub sprawdza go przed frontendem, a przy otwieraniu Course Platform czeka na odpowiedź backendu przed wygenerowaniem krótkotrwałego ticketu SSO. Jeśli backend nie odpowie w skonfigurowanym limicie czasu, hub zwraca HTTP 503 i nie tworzy ticketu. Hub monitoruje wynik budzenia przez `GET /api/status` (odświeżanie co 3 sekundy, aż aplikacja odpowie albo wystąpi błąd). Przy błędzie połączenia kafelek pokazuje status błędu; sprawdzanie statusu logowania nie jest potrzebne.
 
 ## Statystyki odwiedzin
 

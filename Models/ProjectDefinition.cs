@@ -12,4 +12,5 @@ public sealed record ProjectDefinition(
     string? AuthType = null,
     string? LoginUrl = null,
     string? LoginFieldName = null,
-    string? SsoEndpoint = null);
+    string? SsoEndpoint = null,
+    string? WakeUrl = null);

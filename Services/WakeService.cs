@@ -119,6 +119,17 @@ public sealed class WakeService(
     {
         var client = httpClientFactory.CreateClient("ProjectWake");
 
+        if (!string.IsNullOrWhiteSpace(project.WakeUrl))
+        {
+            var wakeResponse = await client.GetAsync(
+                project.WakeUrl,
+                HttpCompletionOption.ResponseHeadersRead);
+            if (!wakeResponse.IsSuccessStatusCode)
+                return wakeResponse;
+
+            wakeResponse.Dispose();
+        }
+
         if (string.Equals(project.AuthType, "form", StringComparison.OrdinalIgnoreCase))
         {
             var baseUri = new Uri(project.Url);
