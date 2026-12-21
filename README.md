@@ -56,8 +56,10 @@ Domyślne wartości można nadpisać standardowymi zmiennymi środowiskowymi ASP
 - `Wake__BackgroundIntervalMinutes` — odstęp między pingami w tle (domyślnie 10 minut).
 - `Wake__ActiveWindowMinutes` — czas aktywności odwiedzających, w którym pingowanie w tle jest dozwolone (domyślnie 30 minut).
 - `ASPNETCORE_HTTP_PORTS` — port nasłuchiwania (kontener domyślnie używa `8080`). Można go nadpisać zmienną `ASPNETCORE_URLS`.
-- `Wake__Credentials__escape-room__Username` — login HTTP Basic Auth dla projektu Escape Room.
-- `Wake__Credentials__escape-room__Password` — hasło HTTP Basic Auth dla projektu Escape Room.
+- `Wake__Credentials__course-platform__Username` — login/e-mail aplikacji Course Platform.
+- `Wake__Credentials__course-platform__Password` — hasło aplikacji Course Platform.
+- `Wake__Credentials__escape-room__Username` — login/e-mail aplikacji Escape Room.
+- `Wake__Credentials__escape-room__Password` — hasło aplikacji Escape Room.
 - `Wake__Credentials__tender-ai__Username` — login formularzowy aplikacji Tender AI.
 - `Wake__Credentials__tender-ai__Password` — hasło formularzowe aplikacji Tender AI.
 - `Wake__Credentials__warehouse-optimizer__Username` — login aplikacji Warehouse Optimizer.
@@ -75,7 +77,7 @@ $env:Wake__Credentials__warehouse-optimizer__Password = "haslo"
 dotnet run
 ```
 
-Escape Room używa HTTP Basic Auth (`authType: "basic"`). Tender AI używa logowania formularzowego (`authType: "form"` i `loginUrl: "/login"`). Warehouse Optimizer używa tego samego typu z endpointem `/api/login`. Aby przy budzeniu chronionych aplikacji nie otrzymywać statusu `error`, ustaw ich tajne zmienne środowiskowe w konfiguracji Render usługi Portfolio Hub.
+Course Platform loguje się przez endpoint backendu `/api/auth/login` z polem `email`. Escape Room loguje się przez `/api/auth/login-identifier` z polem `identifier`. Tender AI i Warehouse Optimizer używają swoich formularzy logowania. Gdy login lub hasło nie jest skonfigurowane, status projektu będzie `Zaloguj się` zamiast `Błąd`; właściwy błąd pozostanie widoczny, gdy dane są wpisane, ale aplikacja odrzuci logowanie lub nie odpowie.
 
 Pingowanie w tle rozpoczyna się dopiero po wejściu na stronę główną i trwa wyłącznie, gdy taki odwiedzający pojawił się w ostatnim oknie aktywności.
 

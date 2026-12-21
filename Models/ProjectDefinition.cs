@@ -10,4 +10,5 @@ public sealed record ProjectDefinition(
     string? Screenshot = null,
     bool Enabled = true,
     string? AuthType = null,
-    string? LoginUrl = null);
+    string? LoginUrl = null,
+    string? LoginFieldName = null);

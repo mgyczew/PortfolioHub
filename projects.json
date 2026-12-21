@@ -17,7 +17,10 @@
     "url": "https://courseplatformfront.onrender.com/",
     "repoUrl": null,
     "screenshot": null,
-    "enabled": true
+    "enabled": true,
+    "authType": "form",
+    "loginUrl": "https://courseplatform-p8b0.onrender.com/api/auth/login",
+    "loginFieldName": "email"
   },
   {
     "id": "escape-room",
@@ -28,8 +31,9 @@
     "repoUrl": null,
     "screenshot": null,
     "enabled": true,
-    "authType": "basic",
-    "loginUrl": null
+    "authType": "form",
+    "loginUrl": "/api/auth/login-identifier",
+    "loginFieldName": "identifier"
   },
   {
     "id": "python-dashboard",

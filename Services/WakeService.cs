@@ -65,6 +65,17 @@ public sealed class WakeService(
         {
             var username = configuration[$"Wake:Credentials:{project.Id}:Username"];
             var password = configuration[$"Wake:Credentials:{project.Id}:Password"];
+
+            if (project.AuthType is not null &&
+                (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password)))
+            {
+                stopwatch.Stop();
+                _statuses[project.Id] = new ProjectStatusResponse(
+                    project.Id, "login_required", DateTimeOffset.UtcNow, stopwatch.ElapsedMilliseconds);
+                logger.LogInformation("Project {ProjectId} requires login credentials", project.Id);
+                return;
+            }
+
             using var response = await WakeProjectRequestAsync(project, username, password);
             stopwatch.Stop();
             var status = response.IsSuccessStatusCode ? "up" : "error";
@@ -110,16 +121,22 @@ public sealed class WakeService(
 
         if (string.Equals(project.AuthType, "form", StringComparison.OrdinalIgnoreCase))
         {
-            if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
-                throw new InvalidOperationException($"Form credentials are not configured for project '{project.Id}'.");
-
             var baseUri = new Uri(project.Url);
             var loginUri = new Uri(baseUri, project.LoginUrl ?? "/login");
-            return await client.PostAsJsonAsync(loginUri, new
+            var loginFieldName = project.LoginFieldName ?? "username";
+            var credentials = new Dictionary<string, string>
             {
-                username,
-                password
-            });
+                [loginFieldName] = username!,
+                ["password"] = password!
+            };
+
+            using var loginResponse = await client.PostAsJsonAsync(loginUri, credentials);
+            if (!loginResponse.IsSuccessStatusCode)
+                return loginResponse;
+
+            using var rootResponse = await client.GetAsync(project.Url,
+                HttpCompletionOption.ResponseHeadersRead);
+            return rootResponse;
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, project.Url);

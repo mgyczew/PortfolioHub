@@ -8,7 +8,8 @@ const statusLabels = {
   sleeping: { text: 'Śpi', icon: '🔴' },
   waking: { text: 'Budzi się', icon: '🟡' },
   up: { text: 'Działa', icon: '🟢' },
-  error: { text: 'Błąd', icon: '⚠️' }
+  error: { text: 'Błąd', icon: '⚠️' },
+  login_required: { text: 'Zaloguj się', icon: '🔐' }
 };
 let projects = [];
 let pollTimer = null;
@@ -115,7 +116,8 @@ function startPolling(targetId = null) {
       const relevantStatuses = targetId
         ? statuses.filter(status => status.id === targetId)
         : statuses;
-      const finished = relevantStatuses.every(status => status.status === 'up' || status.status === 'error');
+      const finished = relevantStatuses.every(status =>
+        status.status === 'up' || status.status === 'error' || status.status === 'login_required');
       if (finished) stopPolling();
     } catch (error) {
       progressLabel.textContent = error.message;

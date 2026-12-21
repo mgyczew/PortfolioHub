@@ -90,6 +90,8 @@ h2 { font-size: clamp(2rem, 4vw, 2.8rem); margin: 0; letter-spacing: -.055em; }
 .status-badge[data-status="up"] { color: var(--green); background: color-mix(in srgb, var(--green), transparent 90%); }
 .status-badge[data-status="waking"] { color: var(--yellow); background: color-mix(in srgb, var(--yellow), transparent 90%); }
 .status-badge[data-status="error"] { color: var(--red); background: color-mix(in srgb, var(--red), transparent 90%); }
+.status-badge[data-status="login_required"] { color: var(--yellow); background: color-mix(in srgb, var(--yellow), transparent 90%); }
+
 .project-description { color: var(--muted); line-height: 1.65; margin: 12px 0 16px; }
 .tech-tags { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 21px; }
 .tech-tag { color: var(--muted); background: var(--surface-soft); border-radius: 6px; padding: 5px 9px; font-size: .74rem; font-weight: 600; }
