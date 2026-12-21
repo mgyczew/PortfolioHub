@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using PortfolioHub.Endpoints;
+using PortfolioHub.Models;
 using PortfolioHub.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -12,6 +13,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.AddSingleton<IProjectsService, ProjectsService>();
 builder.Services.AddSingleton<IWakeService, WakeService>();
 builder.Services.AddSingleton<PortfolioActivity>();
+builder.Services.AddSingleton<VisitTracker>();
 builder.Services.AddHostedService<WakeBackgroundService>();
 
 var wakeTimeoutSeconds = builder.Configuration.GetValue("Wake:TimeoutSeconds", 90);
@@ -28,7 +30,25 @@ app.UseStatusCodePages();
 app.Use(async (context, next) =>
 {
     if (HttpMethods.IsGet(context.Request.Method) && context.Request.Path == "/")
+    {
+        const string visitorCookieName = "portfolio_visitor";
+        var visitorId = context.Request.Cookies[visitorCookieName];
+        if (string.IsNullOrWhiteSpace(visitorId))
+        {
+            visitorId = Guid.NewGuid().ToString("N");
+            context.Response.Cookies.Append(visitorCookieName, visitorId, new CookieOptions
+            {
+                HttpOnly = true,
+                IsEssential = true,
+                SameSite = SameSiteMode.Lax,
+                Secure = context.Request.IsHttps,
+                Expires = DateTimeOffset.UtcNow.AddYears(1)
+            });
+        }
+
         context.RequestServices.GetRequiredService<PortfolioActivity>().RecordVisit();
+        context.RequestServices.GetRequiredService<VisitTracker>().RecordVisit(visitorId);
+    }
 
     await next();
 });
@@ -41,6 +61,11 @@ if (app.Environment.IsDevelopment())
 app.MapGet("/healthz", () => TypedResults.Ok(new { status = "ok" }))
     .WithName("HealthCheck")
     .WithSummary("Check whether the portfolio hub is healthy");
+app.MapGet("/api/analytics", (VisitTracker tracker) =>
+        TypedResults.Ok(tracker.GetStatistics()))
+    .WithName("GetVisitStatistics")
+    .WithSummary("Get in-memory visit totals and a list of visits grouped by date")
+    .Produces<VisitStatisticsResponse>(StatusCodes.Status200OK);
 app.MapProjectEndpoints();
 
 app.Run();

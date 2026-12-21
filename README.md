@@ -77,4 +77,10 @@ dotnet run
 
 Escape Room używa HTTP Basic Auth (`authType: "basic"`). Tender AI używa logowania formularzowego (`authType: "form"` i `loginUrl: "/login"`). Warehouse Optimizer używa tego samego typu z endpointem `/api/login`. Aby przy budzeniu chronionych aplikacji nie otrzymywać statusu `error`, ustaw ich tajne zmienne środowiskowe w konfiguracji Render usługi Portfolio Hub.
 
-Pingowanie w tle rozpoczyna się dopiero po wejściu na stronę główną i trwa wyłącznie, gdy taki odwiedzający pojawił się w ostatnim oknie aktywności. Nie jest używana baza danych; statusy są przechowywane w pamięci i resetują się przy restarcie.
+Pingowanie w tle rozpoczyna się dopiero po wejściu na stronę główną i trwa wyłącznie, gdy taki odwiedzający pojawił się w ostatnim oknie aktywności.
+
+## Statystyki odwiedzin
+
+Strona pokazuje liczbę unikalnych odwiedzających oraz łączną liczbę wejść. Lista jest grupowana według dat i dostępna również przez `GET /api/analytics`. Unikalna osoba jest rozpoznawana przez anonimowe, jednoroczne ciasteczko `portfolio_visitor`; adresy IP i dane osobowe nie są zapisywane.
+
+Nie jest używana baza danych. Odwiedziny i statusy projektów są przechowywane wyłącznie w pamięci procesu i resetują się po restarcie aplikacji.

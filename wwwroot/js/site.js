@@ -162,6 +162,53 @@ async function wakeProject(id, button) {
   }
 }
 
+async function loadAnalytics() {
+  const visitorTotal = document.querySelector('#total-visitors');
+  const visitTotal = document.querySelector('#total-visits');
+  const visitsList = document.querySelector('#visits-list');
+
+  try {
+    const response = await fetch('/api/analytics', { cache: 'no-store' });
+    if (!response.ok) throw new Error('Nie udało się pobrać statystyk.');
+    const analytics = await response.json();
+
+    visitorTotal.textContent = analytics.uniqueVisitors.toLocaleString('pl-PL');
+    visitTotal.textContent = analytics.totalVisits.toLocaleString('pl-PL');
+    visitsList.replaceChildren();
+
+    if (!analytics.days.length) {
+      visitsList.append(makeElement('p', 'loading-message', 'Brak zapisanych odwiedzin.'));
+      return;
+    }
+
+    for (const day of analytics.days) {
+      const date = new Date(`${day.date}T12:00:00`);
+      const dateLabel = date.toLocaleDateString('pl-PL', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      });
+      const row = makeElement('div', 'visit-day');
+      row.append(makeElement('span', 'visit-day-date', dateLabel));
+
+      const values = makeElement('div', 'visit-day-values');
+      const visits = makeElement('span', '', '');
+      visits.append(makeElement('strong', '', day.visits.toLocaleString('pl-PL')),
+        document.createTextNode(` wejść`));
+      const visitors = makeElement('span', '', '');
+      visitors.append(makeElement('strong', '', day.uniqueVisitors.toLocaleString('pl-PL')),
+        document.createTextNode(` osób`));
+      values.append(visits, visitors);
+      row.append(values);
+      visitsList.append(row);
+    }
+  } catch (error) {
+    visitorTotal.textContent = '0';
+    visitTotal.textContent = '0';
+    visitsList.replaceChildren(makeElement('p', 'error-message', error.message));
+  }
+}
+
 async function initialize() {
   try {
     const response = await fetch('/api/projects');
@@ -169,7 +216,7 @@ async function initialize() {
     projects = await response.json();
     renderProjects();
     wakeAllButton.addEventListener('click', wakeAll);
-    await wakeAll();
+    await Promise.all([wakeAll(), loadAnalytics()]);
   } catch (error) {
     grid.replaceChildren(makeElement('p', 'error-message', error.message));
     wakeAllButton.disabled = false;
