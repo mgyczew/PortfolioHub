@@ -1,53 +1,111 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.Data.Sqlite;
 using PortfolioHub.Models;
 
 namespace PortfolioHub.Services;
 
 public sealed class VisitTracker
 {
-    private readonly object _sync = new();
-    private readonly HashSet<string> _uniqueVisitors = new(StringComparer.Ordinal);
-    private readonly SortedDictionary<DateOnly, DailyVisitStats> _daily = new();
-    private int _totalVisits;
+    private readonly string _connectionString;
+    private readonly ILogger<VisitTracker> _logger;
 
-    public void RecordVisit(string visitorId)
+    public VisitTracker(
+        IConfiguration configuration,
+        IWebHostEnvironment environment,
+        ILogger<VisitTracker> logger)
     {
-        lock (_sync)
-        {
-            _totalVisits++;
-            _uniqueVisitors.Add(visitorId);
+        _logger = logger;
+        var configuredPath = configuration["Data:DatabasePath"];
+        var databasePath = string.IsNullOrWhiteSpace(configuredPath)
+            ? Path.Combine(environment.ContentRootPath, "App_Data", "portfoliohub.db")
+            : Path.IsPathRooted(configuredPath)
+                ? configuredPath
+                : Path.Combine(environment.ContentRootPath, configuredPath);
 
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            if (!_daily.TryGetValue(today, out var stats))
+        databasePath = Path.GetFullPath(databasePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
+        _connectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = databasePath,
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            DefaultTimeout = 30
+        }.ToString();
+    }
+
+    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = new SqliteConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            PRAGMA journal_mode = WAL;
+            CREATE TABLE IF NOT EXISTS VisitEvents (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                VisitDate TEXT NOT NULL,
+                VisitorIdHash TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS IX_VisitEvents_VisitDate ON VisitEvents (VisitDate);
+            CREATE INDEX IF NOT EXISTS IX_VisitEvents_VisitorIdHash ON VisitEvents (VisitorIdHash);
+            """;
+        await command.ExecuteNonQueryAsync(cancellationToken);
+        _logger.LogInformation("Visit statistics database initialized");
+    }
+
+    public async Task RecordVisitAsync(string visitorId, CancellationToken cancellationToken = default)
+    {
+        var visitorIdHash = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(visitorId)));
+        var visitDate = DateOnly.FromDateTime(DateTime.UtcNow)
+            .ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        await using var connection = new SqliteConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "INSERT INTO VisitEvents (VisitDate, VisitorIdHash) VALUES ($visitDate, $visitorIdHash);";
+        command.Parameters.AddWithValue("$visitDate", visitDate);
+        command.Parameters.AddWithValue("$visitorIdHash", visitorIdHash);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task<VisitStatisticsResponse> GetStatisticsAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = new SqliteConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken);
+
+        long totalVisits;
+        long uniqueVisitors;
+        await using (var totalsCommand = connection.CreateCommand())
+        {
+            totalsCommand.CommandText = "SELECT COUNT(*), COUNT(DISTINCT VisitorIdHash) FROM VisitEvents;";
+            await using var reader = await totalsCommand.ExecuteReaderAsync(cancellationToken);
+            await reader.ReadAsync(cancellationToken);
+            totalVisits = reader.GetInt64(0);
+            uniqueVisitors = reader.GetInt64(1);
+        }
+
+        var days = new List<VisitDayResponse>();
+        await using (var daysCommand = connection.CreateCommand())
+        {
+            daysCommand.CommandText = """
+                SELECT VisitDate, COUNT(*), COUNT(DISTINCT VisitorIdHash)
+                FROM VisitEvents
+                GROUP BY VisitDate
+                ORDER BY VisitDate DESC
+                LIMIT 365;
+                """;
+            await using var reader = await daysCommand.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
             {
-                stats = new DailyVisitStats();
-                _daily[today] = stats;
+                days.Add(new VisitDayResponse(
+                    DateOnly.ParseExact(reader.GetString(0), "yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    reader.GetInt64(1),
+                    reader.GetInt64(2)));
             }
-
-            stats.Visits++;
-            stats.UniqueVisitors.Add(visitorId);
         }
-    }
 
-    public VisitStatisticsResponse GetStatistics()
-    {
-        lock (_sync)
-        {
-            var days = _daily
-                .OrderByDescending(entry => entry.Key)
-                .Take(365)
-                .Select(entry => new VisitDayResponse(
-                    entry.Key,
-                    entry.Value.Visits,
-                    entry.Value.UniqueVisitors.Count))
-                .ToArray();
-
-            return new VisitStatisticsResponse(_totalVisits, _uniqueVisitors.Count, days);
-        }
-    }
-
-    private sealed class DailyVisitStats
-    {
-        public int Visits { get; set; }
-        public HashSet<string> UniqueVisitors { get; } = new(StringComparer.Ordinal);
+        return new VisitStatisticsResponse(totalVisits, uniqueVisitors, days);
     }
 }

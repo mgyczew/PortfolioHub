@@ -11,3 +11,9 @@
 
 # ASP.NET secrets
 secrets.json
+
+# Local SQLite data
+App_Data/
+*.db
+*.db-shm
+*.db-wal

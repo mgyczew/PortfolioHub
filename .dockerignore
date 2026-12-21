@@ -6,3 +6,7 @@
 **/obj
 **/node_modules
 **/.env
+**/App_Data
+**/*.db
+**/*.db-shm
+**/*.db-wal

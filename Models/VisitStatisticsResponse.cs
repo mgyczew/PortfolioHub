@@ -1,7 +1,7 @@
 namespace PortfolioHub.Models;
 
-/// <summary>In-memory portfolio visit statistics.</summary>
+/// <summary>Persisted portfolio visit statistics.</summary>
 public sealed record VisitStatisticsResponse(
-    int TotalVisits,
-    int UniqueVisitors,
+    long TotalVisits,
+    long UniqueVisitors,
     IReadOnlyList<VisitDayResponse> Days);

@@ -25,6 +25,7 @@ builder.Services.AddHttpClient("ProjectWake", client =>
     client.Timeout = TimeSpan.FromSeconds(wakeTimeoutSeconds));
 
 var app = builder.Build();
+await app.Services.GetRequiredService<VisitTracker>().InitializeAsync();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -48,7 +49,8 @@ app.Use(async (context, next) =>
         }
 
         context.RequestServices.GetRequiredService<PortfolioActivity>().RecordVisit();
-        context.RequestServices.GetRequiredService<VisitTracker>().RecordVisit(visitorId);
+        await context.RequestServices.GetRequiredService<VisitTracker>()
+            .RecordVisitAsync(visitorId, context.RequestAborted);
     }
 
     await next();
@@ -62,10 +64,11 @@ if (app.Environment.IsDevelopment())
 app.MapGet("/healthz", () => TypedResults.Ok(new { status = "ok" }))
     .WithName("HealthCheck")
     .WithSummary("Check whether the portfolio hub is healthy");
-app.MapGet("/api/analytics", (VisitTracker tracker) =>
-        TypedResults.Ok(tracker.GetStatistics()))
+app.MapGet("/api/analytics", async Task<Microsoft.AspNetCore.Http.HttpResults.Ok<VisitStatisticsResponse>> (
+        VisitTracker tracker, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await tracker.GetStatisticsAsync(cancellationToken)))
     .WithName("GetVisitStatistics")
-    .WithSummary("Get in-memory visit totals and a list of visits grouped by date")
+    .WithSummary("Get persistent SQLite visit totals and a list of visits grouped by date")
     .Produces<VisitStatisticsResponse>(StatusCodes.Status200OK);
 app.MapProjectEndpoints();
 

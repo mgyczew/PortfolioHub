@@ -46,7 +46,8 @@ Dodaj obiekt do tablicy w `projects.json`:
 2. W Render wybierz **New → Web Service**, połącz repozytorium i wybierz **Docker** jako środowisko.
 3. Wskaż główny katalog repozytorium; Render zbuduje dostarczony `Dockerfile`.
 4. Serwis nasłuchuje na porcie `8080`. Ustaw Health Check Path na `/healthz`.
-5. Wdróż usługę. Po uruchomieniu sprawdź adres Render i skonfiguruj swoje linki GitHub/LinkedIn w `wwwroot/index.html`.
+5. Dodaj do usługi **Persistent Disk** z mount path `/var/data`. SQLite zapisuje statystyki w `/var/data/portfoliohub.db`; bez trwałego dysku plik bazy może zniknąć przy ponownym utworzeniu kontenera.
+6. Wdróż usługę. Po uruchomieniu sprawdź adres Render i skonfiguruj swoje linki GitHub/LinkedIn w `wwwroot/index.html`.
 
 ## Konfiguracja
 
@@ -56,6 +57,7 @@ Domyślne wartości można nadpisać standardowymi zmiennymi środowiskowymi ASP
 - `Wake__BackgroundIntervalMinutes` — odstęp między pingami w tle (domyślnie 10 minut).
 - `Wake__ActiveWindowMinutes` — czas aktywności odwiedzających, w którym pingowanie w tle jest dozwolone (domyślnie 30 minut).
 - `ASPNETCORE_HTTP_PORTS` — port nasłuchiwania (kontener domyślnie używa `8080`). Można go nadpisać zmienną `ASPNETCORE_URLS`.
+- `Data__DatabasePath` — ścieżka do pliku SQLite (domyślnie w Dockerze `/var/data/portfoliohub.db`; lokalnie `App_Data/portfoliohub.db`). Na Renderze ustaw dysk trwały zamontowany w `/var/data`.
 
 Login testowy SSO domyślnie ma wartość `TestUser`; można go zmienić odpowiednią zmienną `Username`.
 
@@ -95,6 +97,6 @@ Adresy callbacków są już wpisane w `projects.json`; Course Platform callback 
 
 ## Statystyki odwiedzin
 
-Strona pokazuje liczbę unikalnych odwiedzających oraz łączną liczbę wejść. Lista jest grupowana według dat i dostępna również przez `GET /api/analytics`. Unikalna osoba jest rozpoznawana przez anonimowe, jednoroczne ciasteczko `portfolio_visitor`; adresy IP i dane osobowe nie są zapisywane.
+Strona pokazuje liczbę unikalnych odwiedzających oraz łączną liczbę wejść. Lista jest grupowana według dat i dostępna również przez `GET /api/analytics`. Unikalna osoba jest rozpoznawana przez anonimowe, jednoroczne ciasteczko `portfolio_visitor`; adresy IP i dane osobowe nie są zapisywane. SQLite przechowuje dzienniki odwiedzin, a w bazie zapisywany jest skrót SHA-256 identyfikatora z ciasteczka zamiast jego surowej wartości.
 
-Nie jest używana baza danych. Odwiedziny i statusy projektów są przechowywane wyłącznie w pamięci procesu i resetują się po restarcie aplikacji.
+Lokalna baza znajduje się w `App_Data/portfoliohub.db`. Kontener domyślnie używa `/var/data/portfoliohub.db`; na Renderze podłącz **Persistent Disk** do `/var/data`, aby dane przetrwały restart lub ponowne wdrożenie kontenera. Statystyki i statusy projektów nie są współdzielone między wieloma instancjami aplikacji; uruchamiaj jedną instancję z tym plikiem SQLite.
