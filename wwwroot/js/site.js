@@ -13,6 +13,7 @@ const statusLabels = {
 };
 let projects = [];
 let pollTimer = null;
+let statusRefreshTimer = null;
 let isWaking = false;
 
 document.querySelector('#year').textContent = new Date().getFullYear();
@@ -114,6 +115,8 @@ async function getStatuses() {
 
 function startPolling(targetId = null) {
   if (pollTimer) clearInterval(pollTimer);
+  if (statusRefreshTimer) clearInterval(statusRefreshTimer);
+  statusRefreshTimer = null;
   isWaking = true;
   wakeAllButton.disabled = true;
 
@@ -141,6 +144,18 @@ function stopPolling() {
   pollTimer = null;
   isWaking = false;
   wakeAllButton.disabled = false;
+  startStatusRefresh();
+}
+
+function startStatusRefresh() {
+  if (statusRefreshTimer) clearInterval(statusRefreshTimer);
+  statusRefreshTimer = setInterval(async () => {
+    try {
+      await getStatuses();
+    } catch (error) {
+      progressLabel.textContent = error.message;
+    }
+  }, 30000);
 }
 
 async function wakeAll() {
@@ -154,6 +169,7 @@ async function wakeAll() {
   } catch (error) {
     progressLabel.textContent = error.message;
     wakeAllButton.disabled = false;
+    startStatusRefresh();
   }
 }
 

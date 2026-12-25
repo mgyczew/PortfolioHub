@@ -55,12 +55,11 @@ Dodaj obiekt do tablicy w `projects.json`:
 Domyślne wartości można nadpisać standardowymi zmiennymi środowiskowymi ASP.NET Core:
 
 - `Wake__TimeoutSeconds` — timeout żądania budzącego (domyślnie 90 sekund).
-- `Wake__BackgroundIntervalMinutes` — odstęp między pingami w tle (domyślnie 10 minut).
-- `Wake__ActiveWindowMinutes` — czas aktywności odwiedzających, w którym pingowanie w tle jest dozwolone (domyślnie 30 minut).
+- `Wake__BackgroundIntervalMinutes` — odstęp między ciągłymi sprawdzeniami dostępności projektów (domyślnie 10 minut).
 - `ASPNETCORE_HTTP_PORTS` — port nasłuchiwania (kontener domyślnie używa `8080`). Można go nadpisać zmienną `ASPNETCORE_URLS`.
 - `Data__DatabasePath` — ścieżka do pliku SQLite (domyślnie w Dockerze `/var/data/portfoliohub.db`; lokalnie `App_Data/portfoliohub.db`). Na Renderze ustaw dysk trwały zamontowany w `/var/data`.
 
-Dla Course Platform subject SSO jest zawsze `TestUser`; pozostałe chronione projekty mogą nadpisać nazwę użytkownika zmienną `Username`.
+Dla Course Platform subject SSO jest zawsze `TestUser`; pozostałe chronione projekty mogą nadpisać nazwę użytkownika zmienną `Username`. Przy uruchamianiu projektu chronionego przez SSO Hub wyświetla animowany ekran przygotowywania połączenia, a potem automatycznie wysyła ticket.
 
 - `Wake__Sso__course-platform__SharedSecret` (`sub` jest zawsze `TestUser`)
 - `Wake__Sso__escape-room__SharedSecret` i opcjonalnie `Wake__Sso__escape-room__Username`
@@ -69,7 +68,7 @@ Dla Course Platform subject SSO jest zawsze `TestUser`; pozostałe chronione pro
 
 Nie zapisuj sekretów w `projects.json` ani `appsettings.json`. Używaj odrębnego, niskoprzywilejowanego konta `TestUser` w każdej aplikacji; hub nie tworzy kont i nie przechowuje haseł.
 
-Pingowanie w tle rozpoczyna się dopiero po wejściu na stronę główną i trwa wyłącznie, gdy taki odwiedzający pojawił się w ostatnim oknie aktywności.
+Hub sprawdza dostępność projektów zaraz po uruchomieniu, a następnie cyklicznie co `Wake__BackgroundIntervalMinutes` (domyślnie co 10 minut), niezależnie od tego, czy ktoś odwiedza portfolio. Przeglądarka odświeża widoczne statusy co 30 sekund. Pamiętaj, że jeśli hosting uśpi lub zatrzyma sam Portfolio Hub, jego proces w tle również przestanie pingować projekty; ciągłość zależy więc od tego, czy Hub pozostaje uruchomiony.
 
 ## Jednorazowe logowanie SSO do projektów testowych
 
@@ -99,7 +98,7 @@ Nie używaj jednego sekretu współdzielonego przez wszystkie aplikacje i nie co
 
 Adresy callbacków są już wpisane w `projects.json`; Course Platform callback jest na backendzie `courseplatform-p8b0.onrender.com`, pozostałe na domenach samych aplikacji. Ta zmiana dodaje stronę startową SSO w Portfolio Hub, ale **nie modyfikuje osobnych repozytoriów aplikacji docelowych**. Linki zaczną logować automatycznie dopiero po wdrożeniu opisanych endpointów i skonfigurowaniu tych samych sekretów po obu stronach.
 
-Kafelek Course Platform pokazuje dostępność aplikacji, a nie to, czy konto demo jest zalogowane. Dla tego projektu `wakeUrl` wskazuje osobny backend (`https://courseplatform-p8b0.onrender.com/`): hub sprawdza go przed frontendem, a przy otwieraniu Course Platform czeka na odpowiedź backendu przed wygenerowaniem krótkotrwałego ticketu SSO. Jeśli backend nie odpowie w skonfigurowanym limicie czasu, hub zwraca HTTP 503 i nie tworzy ticketu. Hub monitoruje wynik budzenia przez `GET /api/status` (odświeżanie co 3 sekundy, aż aplikacja odpowie albo wystąpi błąd). Przy błędzie połączenia kafelek pokazuje status błędu; sprawdzanie statusu logowania nie jest potrzebne.
+Kafelek Course Platform pokazuje dostępność aplikacji, a nie to, czy konto demo jest zalogowane. Dla tego projektu `wakeUrl` wskazuje osobny backend (`https://courseplatform-p8b0.onrender.com/`): hub sprawdza go przed frontendem. Po kliknięciu „Otwórz” animowany ekran pojawia się od razu, a przeglądarka czeka na odpowiedź backendu, zanim Hub wygeneruje krótkotrwały ticket SSO. Jeśli backend nie odpowie w skonfigurowanym limicie czasu, ekran pokaże błąd i pozwoli ponowić próbę; ticket nie zostanie utworzony. Hub monitoruje wynik budzenia przez `GET /api/status` (odświeżanie co 3 sekundy podczas budzenia, następnie co 30 sekund). Przy błędzie połączenia kafelek pokazuje status błędu; sprawdzanie statusu logowania nie jest potrzebne.
 
 ## Statystyki odwiedzin
 

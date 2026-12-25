@@ -44,13 +44,38 @@ public static class ProjectEndpoints
 
         app.MapGet("/launch/{id}", LaunchProject)
             .WithName("LaunchProjectWithSso")
-            .WithSummary("Wake the configured project backend, then sign and POST a one-time SSO ticket")
+            .WithSummary("Show the animated SSO launch page while preparing the project connection")
             .Produces(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound);
+
+        app.MapPost("/launch/{id}/prepare", PrepareProjectLaunch)
+            .WithName("PrepareProjectLaunch")
+            .WithSummary("Wake the configured backend and create a one-time SSO ticket when it is ready")
+            .Produces<SsoLaunchTicket>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
     }
 
-    private static async Task<IResult> LaunchProject(
+    private static IResult LaunchProject(
+        string id,
+        IProjectsService projectsService,
+        SsoLaunchService ssoLaunchService,
+        HttpContext context)
+    {
+        var project = projectsService.GetEnabledProject(id);
+        var document = project is null ? null : ssoLaunchService.CreateLaunchPage(project);
+        if (document is null)
+            return TypedResults.NotFound();
+
+        context.Response.Headers["Cache-Control"] = "no-store, no-cache, max-age=0";
+        context.Response.Headers["Pragma"] = "no-cache";
+        context.Response.Headers["Referrer-Policy"] = "no-referrer";
+        context.Response.Headers["Content-Security-Policy"] =
+            $"default-src 'none'; script-src 'nonce-{document.Nonce}'; style-src 'nonce-{document.Nonce}'; connect-src 'self'; form-action {document.AllowedOrigin}; base-uri 'none'; frame-ancestors 'none'";
+        return TypedResults.Content(document.Html, "text/html; charset=utf-8");
+    }
+
+    private static async Task<IResult> PrepareProjectLaunch(
         string id,
         IProjectsService projectsService,
         SsoLaunchService ssoLaunchService,
@@ -73,12 +98,7 @@ public static class ProjectEndpoints
                 detail: "Backend nie odpowiedział podczas uruchamiania. Spróbuj ponownie za chwilę.");
         }
 
-        var document = ssoLaunchService.CreateDocument(project);
-        if (document is null)
-            return TypedResults.NotFound();
-
-        context.Response.Headers["Content-Security-Policy"] =
-            $"default-src 'none'; script-src 'nonce-{document.Nonce}'; form-action {document.AllowedOrigin}; base-uri 'none'; frame-ancestors 'none'";
-        return TypedResults.Content(document.Html, "text/html; charset=utf-8");
+        var ticket = ssoLaunchService.CreateTicket(project);
+        return ticket is null ? TypedResults.NotFound() : TypedResults.Ok(ticket);
     }
 }

@@ -12,7 +12,6 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 builder.Services.AddSingleton<IProjectsService, ProjectsService>();
 builder.Services.AddSingleton<IWakeService, WakeService>();
-builder.Services.AddSingleton<PortfolioActivity>();
 builder.Services.AddSingleton<VisitTracker>();
 builder.Services.AddSingleton<SsoLaunchService>();
 builder.Services.AddHostedService<WakeBackgroundService>();
@@ -48,7 +47,6 @@ app.Use(async (context, next) =>
             });
         }
 
-        context.RequestServices.GetRequiredService<PortfolioActivity>().RecordVisit();
         await context.RequestServices.GetRequiredService<VisitTracker>()
             .RecordVisitAsync(visitorId, context.RequestAborted);
     }
