@@ -194,8 +194,15 @@ public sealed class SsoLaunchService(
             .Replace("{{project}}", HtmlEncoder.Default.Encode(project.Name), StringComparison.Ordinal)
             .Replace("{{action}}", HtmlEncoder.Default.Encode(endpoint.AbsoluteUri), StringComparison.Ordinal)
             .Replace("{{prepareUrl}}", HtmlEncoder.Default.Encode(preparePath), StringComparison.Ordinal);
+        var allowedFormOrigins = new List<string> { endpoint.GetLeftPart(UriPartial.Authority) };
+        if (Uri.TryCreate(project.Url, UriKind.Absolute, out var projectUri) &&
+            projectUri.Scheme == Uri.UriSchemeHttps)
+            allowedFormOrigins.Add(projectUri.GetLeftPart(UriPartial.Authority));
 
-        return new SsoLaunchDocument(html, nonce, endpoint.GetLeftPart(UriPartial.Authority));
+        return new SsoLaunchDocument(
+            html,
+            nonce,
+            string.Join(' ', allowedFormOrigins.Distinct(StringComparer.OrdinalIgnoreCase)));
     }
 
     public SsoLaunchTicket? CreateTicket(ProjectDefinition project)
@@ -227,7 +234,7 @@ public sealed class SsoLaunchService(
         Convert.ToBase64String(value).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 }
 
-public sealed record SsoLaunchDocument(string Html, string Nonce, string AllowedOrigin);
+public sealed record SsoLaunchDocument(string Html, string Nonce, string AllowedFormOrigins);
 
 /// <summary>Contains the signed ticket and its configured form destination.</summary>
 public sealed record SsoLaunchTicket(string Action, string Ticket);

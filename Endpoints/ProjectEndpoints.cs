@@ -71,7 +71,7 @@ public static class ProjectEndpoints
         context.Response.Headers["Pragma"] = "no-cache";
         context.Response.Headers["Referrer-Policy"] = "no-referrer";
         context.Response.Headers["Content-Security-Policy"] =
-            $"default-src 'none'; script-src 'nonce-{document.Nonce}'; style-src 'nonce-{document.Nonce}'; connect-src 'self'; form-action {document.AllowedOrigin}; base-uri 'none'; frame-ancestors 'none'";
+            $"default-src 'none'; script-src 'nonce-{document.Nonce}'; style-src 'nonce-{document.Nonce}'; connect-src 'self'; form-action {document.AllowedFormOrigins}; base-uri 'none'; frame-ancestors 'none'";
         return TypedResults.Content(document.Html, "text/html; charset=utf-8");
     }
 
