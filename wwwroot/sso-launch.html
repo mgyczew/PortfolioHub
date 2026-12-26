@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#111326">
+  <title>Otwieranie projektu | Portfolio Hub</title>
+  <link rel="stylesheet" href="/css/sso-launch.css">
+</head>
+<body>
+  <main class="launch-card" aria-labelledby="launch-title">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">PH</span><span>PORTFOLIO HUB</span></div>
+    <div class="visual" aria-hidden="true">
+      <svg class="hourglass" viewBox="0 0 64 64" role="img">
+        <path class="glass-frame" d="M20 8h24M20 56h24M22 9c0 12 4 17 10 23-6 6-10 11-10 23m20-46c0 12-4 17-10 23 6 6 10 11 10 23" />
+        <path class="sand-top" d="M25 14h14c-.6 5.5-2.8 9.8-7 13-4.2-3.2-6.4-7.5-7-13Z" />
+        <path class="sand-bottom" d="M25 50h14c-.6-5.5-2.8-9.8-7-13-4.2 3.2-6.4 7.5-7 13Z" />
+      </svg>
+    </div>
+    <p class="eyebrow">BEZPIECZNE POŁĄCZENIE</p>
+    <h1 id="launch-title">Przygotowujemy połączenie</h1>
+    <p class="project-name">{{project}}</p>
+    <p id="launch-status" class="hint" role="status" aria-live="polite">Uruchamiamy aplikację i przygotowujemy bezpieczne przekierowanie.</p>
+    <div class="progress-track" aria-hidden="true"><span></span></div>
+    <form id="sso" method="post" action="{{action}}" data-prepare-url="{{prepareUrl}}">
+      <input id="ticket" type="hidden" name="ticket" value="">
+      <button id="continue-button" class="continue" type="submit">Łączymy z aplikacją…</button>
+    </form>
+  </main>
+  <script nonce="{{nonce}}" src="/js/sso-launch.js" defer></script>
+</body>
+</html>
