@@ -12,8 +12,11 @@ const statusLabels = {
 };
 let projects = [];
 const statusBadges = new Map();
+const statusRefreshIntervalMs = 60 * 1000;
+const statusRefreshExpiresAt = Date.now() + 24 * 60 * 60 * 1000;
 let pollTimer = null;
 let statusRefreshTimer = null;
+let statusRefreshExpiryTimer = null;
 
 document.querySelector('#year').textContent = new Date().getFullYear();
 
@@ -67,9 +70,7 @@ function renderProjects() {
     openLink.href = project.openUrl ?? project.url;
     openLink.target = '_blank';
     openLink.rel = 'noopener noreferrer';
-    openLink.title = status === 'up'
-      ? 'Otwórz aplikację'
-      : 'Pierwsze wejście może potrwać do minuty, gdy aplikacja się uruchamia';
+    openLink.title = 'Pierwsze wejście może potrwać do minuty, gdy aplikacja się uruchamia';
     actions.append(openLink);
 
     const repoLink = makeElement('a', 'repo-link', 'Kod ↗');
@@ -151,13 +152,24 @@ function stopPolling() {
 
 function startStatusRefresh() {
   if (statusRefreshTimer) clearInterval(statusRefreshTimer);
+  const remainingTime = statusRefreshExpiresAt - Date.now();
+  if (remainingTime <= 0) return;
+
+  if (!statusRefreshExpiryTimer) {
+    statusRefreshExpiryTimer = setTimeout(() => {
+      if (statusRefreshTimer) clearInterval(statusRefreshTimer);
+      statusRefreshTimer = null;
+      statusRefreshExpiryTimer = null;
+    }, remainingTime);
+  }
+
   statusRefreshTimer = setInterval(async () => {
     try {
       await getStatuses();
     } catch (error) {
       progressLabel.textContent = error.message;
     }
-  }, 30000);
+  }, statusRefreshIntervalMs);
 }
 
 async function wakeAll() {
