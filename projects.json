@@ -47,11 +47,11 @@
     "name": "Tender AI",
     "description": "Analiza dokumentów przetargowych za pomocą sztucznej inteligencji.",
     "tech": ["Python", "AI", "FastAPI"],
-    "url": "https://tenderai-my2w.onrender.com/",
+    "url": "https://textanalyzerwithai.onrender.com/",
     "repoUrl": null,
     "screenshot": null,
     "enabled": true,
-    "ssoEndpoint": "https://tenderai-my2w.onrender.com/sso/consume"
+    "ssoEndpoint": "https://textanalyzerwithai.onrender.com/sso/consume"
   },
   {
     "id": "warehouse-optimizer",
