@@ -1,3 +1,4 @@
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -15,6 +16,9 @@ public sealed class SsoLaunchService(
     private const string Issuer = "PortfolioHub";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan TicketLifetime = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan WakeRetryDelay = TimeSpan.FromSeconds(1);
+    private readonly TimeSpan _wakeTimeout = TimeSpan.FromSeconds(
+        configuration.GetValue("Wake:TimeoutSeconds", 90));
     private readonly string _launchPageTemplate =
         File.ReadAllText(Path.Combine(environment.WebRootPath, "sso-launch.html"));
 
@@ -33,42 +37,134 @@ public sealed class SsoLaunchService(
                Encoding.UTF8.GetByteCount(secret) >= 32;
     }
 
-    public async Task<bool> WakeBackendAsync(ProjectDefinition project, CancellationToken cancellationToken)
+    public async Task<SsoLaunchTicket?> PrepareLaunchAsync(
+        ProjectDefinition project,
+        CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(project.WakeUrl))
-            return true;
+        if (!HasCredentials(project))
+            return null;
 
-        try
-        {
-            var client = httpClientFactory.CreateClient("ProjectWake");
-            using var response = await client.GetAsync(
-                project.WakeUrl,
-                HttpCompletionOption.ResponseHeadersRead,
-                cancellationToken);
-            if (response.IsSuccessStatusCode)
-                return true;
+        using var timeoutCancellation = new CancellationTokenSource(_wakeTimeout);
+        using var wakeCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken,
+            timeoutCancellation.Token);
+        var client = httpClientFactory.CreateClient("ProjectWake");
+        var wakeTasks = GetWakeTargets(project)
+            .Select(target => WakeTargetUntilReadyAsync(project.Id, target, client, wakeCancellation))
+            .ToArray();
+        var results = await Task.WhenAll(wakeTasks);
+        cancellationToken.ThrowIfCancellationRequested();
 
-            logger.LogWarning(
-                "Backend wake request for project {ProjectId} returned HTTP {StatusCode}",
-                project.Id,
-                (int)response.StatusCode);
-            return false;
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        if (wakeCancellation.IsCancellationRequested || results.Any(ready => !ready))
         {
-            throw;
+            logger.LogWarning("Project {ProjectId} was not fully awake; no SSO ticket was created", project.Id);
+            return null;
         }
-        catch (OperationCanceledException exception)
-        {
-            logger.LogWarning(exception, "Backend wake request timed out for project {ProjectId}", project.Id);
-            return false;
-        }
-        catch (HttpRequestException exception)
-        {
-            logger.LogWarning(exception, "Backend wake request failed for project {ProjectId}", project.Id);
-            return false;
-        }
+
+        return CreateTicket(project);
     }
+
+    private async Task<bool> WakeTargetUntilReadyAsync(
+        string projectId,
+        Uri target,
+        HttpClient client,
+        CancellationTokenSource wakeCancellation)
+    {
+        var cancellationToken = wakeCancellation.Token;
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            try
+            {
+                using var response = await client.GetAsync(
+                    target,
+                    HttpCompletionOption.ResponseHeadersRead,
+                    cancellationToken);
+                if (response.IsSuccessStatusCode)
+                {
+                    logger.LogInformation(
+                        "Wake request for project {ProjectId} at {TargetHost} returned HTTP {StatusCode}",
+                        projectId,
+                        target.Host,
+                        (int)response.StatusCode);
+                    return true;
+                }
+
+                if (!IsRetryableStatusCode(response.StatusCode))
+                {
+                    logger.LogWarning(
+                        "Wake request for project {ProjectId} at {TargetHost} returned non-retryable HTTP {StatusCode}",
+                        projectId,
+                        target.Host,
+                        (int)response.StatusCode);
+                    wakeCancellation.Cancel();
+                    return false;
+                }
+
+                logger.LogInformation(
+                    "Wake request for project {ProjectId} at {TargetHost} returned HTTP {StatusCode}; retrying",
+                    projectId,
+                    target.Host,
+                    (int)response.StatusCode);
+            }
+            catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                logger.LogInformation(exception, "Wake request for project {ProjectId} at {TargetHost} timed out; retrying",
+                    projectId, target.Host);
+            }
+            catch (HttpRequestException exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                logger.LogInformation(exception, "Wake request for project {ProjectId} at {TargetHost} failed; retrying",
+                    projectId, target.Host);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return false;
+            }
+
+            try
+            {
+                await Task.Delay(WakeRetryDelay, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    private static IReadOnlyList<Uri> GetWakeTargets(ProjectDefinition project)
+    {
+        var targets = new List<Uri> { new(project.Url, UriKind.Absolute) };
+        if (!string.IsNullOrWhiteSpace(project.WakeUrl))
+            targets.Add(new Uri(project.WakeUrl, UriKind.Absolute));
+
+        var ssoEndpoint = new Uri(project.SsoEndpoint!, UriKind.Absolute);
+        var ssoHost = new UriBuilder(ssoEndpoint) { Path = "/", Query = string.Empty, Fragment = string.Empty }.Uri;
+        if (!targets.Any(target => string.Equals(target.IdnHost, ssoHost.IdnHost, StringComparison.OrdinalIgnoreCase)))
+            targets.Add(ssoHost);
+
+        var distinctTargets = new List<Uri>();
+        foreach (var target in targets)
+        {
+            if (!distinctTargets.Any(existing => IsSameAddress(existing, target)))
+                distinctTargets.Add(target);
+        }
+
+        return distinctTargets;
+    }
+
+    private static bool IsSameAddress(Uri first, Uri second) =>
+        string.Equals(first.Scheme, second.Scheme, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(first.IdnHost, second.IdnHost, StringComparison.OrdinalIgnoreCase) &&
+        first.Port == second.Port &&
+        string.Equals(first.UserInfo, second.UserInfo, StringComparison.Ordinal) &&
+        string.Equals(first.AbsolutePath.TrimEnd('/'), second.AbsolutePath.TrimEnd('/'), StringComparison.Ordinal) &&
+        string.Equals(first.Query, second.Query, StringComparison.Ordinal);
+
+    private static bool IsRetryableStatusCode(HttpStatusCode statusCode) =>
+        statusCode is HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout;
 
     public SsoLaunchDocument? CreateLaunchPage(ProjectDefinition project)
     {

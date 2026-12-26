@@ -1,3 +1,4 @@
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -31,9 +32,10 @@ public sealed class SsoLaunchServiceTests
             Array.Empty<string>(),
             "https://target.example/",
             SsoEndpoint: "https://target.example/sso/consume");
+        using var clientFactory = new TestHttpClientFactory();
         var service = new SsoLaunchService(
             configuration,
-            new TestHttpClientFactory(),
+            clientFactory,
             new TestWebHostEnvironment(FindRepositoryRoot()),
             NullLogger<SsoLaunchService>.Instance);
 
@@ -62,6 +64,105 @@ public sealed class SsoLaunchServiceTests
         tamperedSegments[2] = (firstSignatureCharacter == 'A' ? 'B' : 'A') + tamperedSegments[2][1..];
         Assert.IsFalse(HasValidSignature(string.Join('.', tamperedSegments), signingKey));
     }
+
+    [TestMethod]
+    public async Task PrepareLaunchRetriesSleepingFrontendBeforeCreatingTicket()
+    {
+        var attempts = 0;
+        using var clientFactory = new TestHttpClientFactory((request, _) =>
+        {
+            Assert.AreEqual("https://frontend.example/", request.RequestUri!.AbsoluteUri);
+            var attempt = Interlocked.Increment(ref attempts);
+            return Task.FromResult(new HttpResponseMessage(
+                attempt == 1 ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK));
+        });
+        var service = CreateSsoLaunchService(clientFactory, timeoutSeconds: 5);
+        var project = CreateSsoProject("https://frontend.example/", null,
+            "https://frontend.example/sso/consume");
+
+        var ticket = await service.PrepareLaunchAsync(project, CancellationToken.None);
+
+        Assert.IsNotNull(ticket);
+        Assert.AreEqual(2, attempts);
+        Assert.AreEqual("https://frontend.example/sso/consume", ticket.Action);
+    }
+
+    [TestMethod]
+    public async Task PrepareLaunchWakesFrontendAndRetriesSleepingBackendConcurrently()
+    {
+        var startedRequests = 0;
+        var frontendAttempts = 0;
+        var backendAttempts = 0;
+        var bothRequestsStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var clientFactory = new TestHttpClientFactory(async (request, cancellationToken) =>
+        {
+            var host = request.RequestUri!.Host;
+            if (Interlocked.Increment(ref startedRequests) == 2)
+                bothRequestsStarted.TrySetResult(true);
+            await bothRequestsStarted.Task.WaitAsync(TimeSpan.FromSeconds(2), cancellationToken);
+
+            if (host == "frontend.example")
+                Interlocked.Increment(ref frontendAttempts);
+            if (host == "backend.example" && Interlocked.Increment(ref backendAttempts) == 1)
+                return new HttpResponseMessage(HttpStatusCode.BadGateway);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+        var service = CreateSsoLaunchService(clientFactory, timeoutSeconds: 5);
+        var project = CreateSsoProject(
+            "https://frontend.example/",
+            "https://backend.example/",
+            "https://backend.example/sso/consume");
+
+        var ticket = await service.PrepareLaunchAsync(project, CancellationToken.None);
+
+        Assert.IsNotNull(ticket);
+        Assert.AreEqual(1, frontendAttempts);
+        Assert.AreEqual(2, backendAttempts);
+        Assert.AreEqual(3, startedRequests);
+    }
+
+    [TestMethod]
+    public async Task PrepareLaunchCreatesNoTicketWhenSharedWakeTimeoutExpires()
+    {
+        var attempts = 0;
+        using var clientFactory = new TestHttpClientFactory(async (_, cancellationToken) =>
+        {
+            Interlocked.Increment(ref attempts);
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+        var service = CreateSsoLaunchService(clientFactory, timeoutSeconds: 1);
+        var project = CreateSsoProject("https://frontend.example/", null,
+            "https://frontend.example/sso/consume");
+
+        var ticket = await service.PrepareLaunchAsync(project, CancellationToken.None);
+
+        Assert.IsNull(ticket);
+        Assert.AreEqual(1, attempts);
+    }
+
+    private static SsoLaunchService CreateSsoLaunchService(
+        TestHttpClientFactory clientFactory,
+        int timeoutSeconds)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Wake:TimeoutSeconds"] = timeoutSeconds.ToString(),
+                ["Wake:Sso:test-project:Username"] = "TestSubject",
+                ["Wake:Sso:test-project:SharedSecret"] = Convert.ToHexString(RandomNumberGenerator.GetBytes(32))
+            })
+            .Build();
+        return new SsoLaunchService(
+            configuration,
+            clientFactory,
+            new TestWebHostEnvironment(FindRepositoryRoot()),
+            NullLogger<SsoLaunchService>.Instance);
+    }
+
+    private static ProjectDefinition CreateSsoProject(string url, string? wakeUrl, string ssoEndpoint) =>
+        new("test-project", "Test Project", "A test project.", Array.Empty<string>(), url,
+            SsoEndpoint: ssoEndpoint, WakeUrl: wakeUrl);
 
     private static bool HasValidSignature(string ticket, byte[] signingKey)
     {
@@ -95,9 +196,27 @@ public sealed class SsoLaunchServiceTests
         return directory?.FullName ?? throw new DirectoryNotFoundException("PortfolioHub.csproj was not found.");
     }
 
-    private sealed class TestHttpClientFactory : IHttpClientFactory
+    private sealed class TestHttpClientFactory(
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? sendAsync = null)
+        : IHttpClientFactory, IDisposable
     {
-        public HttpClient CreateClient(string name) => new();
+        private readonly HttpClient _client = new(new TestHttpMessageHandler(sendAsync ??
+            ((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)))))
+        {
+            Timeout = Timeout.InfiniteTimeSpan
+        };
+
+        public HttpClient CreateClient(string name) => _client;
+
+        public void Dispose() => _client.Dispose();
+    }
+
+    private sealed class TestHttpMessageHandler(
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> sendAsync) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken) => sendAsync(request, cancellationToken);
     }
 
     private sealed class TestWebHostEnvironment(string rootPath) : IWebHostEnvironment

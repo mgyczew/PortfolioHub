@@ -51,7 +51,7 @@ public static class ProjectEndpoints
 
         app.MapPost("/launch/{id}/prepare", PrepareProjectLaunch)
             .WithName("PrepareProjectLaunch")
-            .WithSummary("Wake the configured backend and create a one-time SSO ticket when it is ready")
+            .WithSummary("Wake all project components and create a one-time SSO ticket when they are ready")
             .Produces<SsoLaunchTicket>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
@@ -92,15 +92,12 @@ public static class ProjectEndpoints
         context.Response.Headers["Pragma"] = "no-cache";
         context.Response.Headers["Referrer-Policy"] = "no-referrer";
 
-        if (!await ssoLaunchService.WakeBackendAsync(project, cancellationToken))
-        {
-            return TypedResults.Problem(
+        var ticket = await ssoLaunchService.PrepareLaunchAsync(project, cancellationToken);
+        return ticket is null
+            ? TypedResults.Problem(
                 statusCode: StatusCodes.Status503ServiceUnavailable,
-                title: "Nie udało się połączyć z backendem projektu.",
-                detail: "Backend nie odpowiedział podczas uruchamiania. Spróbuj ponownie za chwilę.");
-        }
-
-        var ticket = ssoLaunchService.CreateTicket(project);
-        return ticket is null ? TypedResults.NotFound() : TypedResults.Ok(ticket);
+                title: "Nie udało się uruchomić projektu.",
+                detail: "Nie wszystkie części projektu odpowiedziały sukcesem w limicie czasu. Spróbuj ponownie za chwilę.")
+            : TypedResults.Ok(ticket);
     }
 }
