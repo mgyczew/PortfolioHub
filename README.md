@@ -60,6 +60,12 @@ Domyślne wartości można nadpisać standardowymi zmiennymi środowiskowymi ASP
 - `ASPNETCORE_HTTP_PORTS` — port nasłuchiwania (kontener domyślnie używa `8080`). Można go nadpisać zmienną `ASPNETCORE_URLS`.
 - `Data__DatabasePath` — ścieżka do pliku SQLite (domyślnie w Dockerze `/var/data/portfoliohub.db`; lokalnie `App_Data/portfoliohub.db`). Na Renderze ustaw dysk trwały zamontowany w `/var/data`.
 
+### Nagłówki proxy i rate limiting na Renderze
+
+`UseForwardedHeaders` działa przed rate limiterem, więc klucz limitu pochodzi z `RemoteIpAddress` ustalonego na podstawie `X-Forwarded-For`. Konfiguracja przetwarza jeden ostatni wpis nagłówka i nie ogranicza listy znanych proxy, ponieważ publiczny ruch do Render Web Service przechodzi przez load balancer Rendera, a port usługi nie jest bezpośrednio dostępny z Internetu ([dokumentacja Rendera](https://render.com/docs/web-services#port-binding)). Nie podajemy adresów ani liczby wewnętrznych proxy na chybił trafił.
+
+Na `/healthz` w logach aplikacji tymczasowo zapisywane są adres połączenia transportowego, liczba wpisów `X-Forwarded-For` oraz adres klienta po przetworzeniu nagłówków. Po wdrożeniu wykonaj zwykłe żądanie do `/healthz`, zanotuj `X-Forwarded-For entries`, a następnie test z podrobionym nagłówkiem, np. `curl.exe -H "X-Forwarded-For: 198.51.100.77" https://<adres-uslugi>/healthz`. W obu wpisach `Forwarded-header diagnostics after processing` adres klienta musi pozostać Twoim rzeczywistym publicznym adresem, a nie `198.51.100.77`. Liczba wpisów zwykłego żądania pokaże liczbę hopów do zweryfikowania; skonfiguruj `ForwardLimit` tak, aby przetwarzał całą zaufaną ścieżkę, ale nie dodatkowe wartości dostarczone przez klienta. Po weryfikacji usuń tymczasowe logowanie z `/healthz`.
+
 Subject SSO jest konfigurowany niezależnie dla każdego projektu przez `Wake__Sso__<id>__Username`; dla Course Platform domyślną wartością jest `TestUser`. Przy uruchamianiu projektu chronionego przez SSO Hub wyświetla animowany ekran przygotowywania połączenia, a potem automatycznie wysyła ticket.
 
 - `Wake__Sso__course-platform__SharedSecret` oraz opcjonalnie `Wake__Sso__course-platform__Username` (domyślnie `TestUser`)

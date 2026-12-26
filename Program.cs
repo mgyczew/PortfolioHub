@@ -48,6 +48,29 @@ builder.Services.AddHttpClient("ProjectWake", client =>
 var app = builder.Build();
 await app.Services.GetRequiredService<VisitTracker>().InitializeAsync();
 
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path == "/healthz")
+    {
+        var forwardedForEntryCount = context.Request.Headers.XForwardedFor
+            .ToString()
+            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Length;
+        app.Logger.LogInformation(
+            "Forwarded-header diagnostics: transport peer {TransportPeer}; X-Forwarded-For entries {ForwardedForEntryCount}",
+            context.Connection.RemoteIpAddress,
+            forwardedForEntryCount);
+    }
+
+    await next();
+
+    if (context.Request.Path == "/healthz")
+    {
+        app.Logger.LogInformation(
+            "Forwarded-header diagnostics after processing: client address {ClientAddress}",
+            context.Connection.RemoteIpAddress);
+    }
+});
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
