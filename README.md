@@ -58,12 +58,12 @@ Domyślne wartości można nadpisać standardowymi zmiennymi środowiskowymi ASP
 - `ASPNETCORE_HTTP_PORTS` — port nasłuchiwania (kontener domyślnie używa `8080`). Można go nadpisać zmienną `ASPNETCORE_URLS`.
 - `Data__DatabasePath` — ścieżka do pliku SQLite (domyślnie w Dockerze `/var/data/portfoliohub.db`; lokalnie `App_Data/portfoliohub.db`). Na Renderze ustaw dysk trwały zamontowany w `/var/data`.
 
-Dla Course Platform subject SSO jest zawsze `TestUser`; pozostałe chronione projekty mogą nadpisać nazwę użytkownika zmienną `Username`. Przy uruchamianiu projektu chronionego przez SSO Hub wyświetla animowany ekran przygotowywania połączenia, a potem automatycznie wysyła ticket.
+Subject SSO jest konfigurowany niezależnie dla każdego projektu przez `Wake__Sso__<id>__Username`; dla Course Platform domyślną wartością jest `TestUser`. Przy uruchamianiu projektu chronionego przez SSO Hub wyświetla animowany ekran przygotowywania połączenia, a potem automatycznie wysyła ticket.
 
-- `Wake__Sso__course-platform__SharedSecret` (`sub` jest zawsze `TestUser`)
-- `Wake__Sso__escape-room__SharedSecret` i opcjonalnie `Wake__Sso__escape-room__Username`
-- `Wake__Sso__tender-ai__SharedSecret` i opcjonalnie `Wake__Sso__tender-ai__Username`
-- `Wake__Sso__warehouse-optimizer__SharedSecret` i opcjonalnie `Wake__Sso__warehouse-optimizer__Username`
+- `Wake__Sso__course-platform__SharedSecret` oraz opcjonalnie `Wake__Sso__course-platform__Username` (domyślnie `TestUser`)
+- `Wake__Sso__escape-room__SharedSecret` i `Wake__Sso__escape-room__Username` (domyślnie `TestUser`)
+- `Wake__Sso__tender-ai__SharedSecret` i `Wake__Sso__tender-ai__Username` (domyślnie `TestUser`)
+- `Wake__Sso__warehouse-optimizer__SharedSecret` i `Wake__Sso__warehouse-optimizer__Username` (domyślnie `TestUser`)
 
 Nie zapisuj sekretów w `projects.json` ani `appsettings.json`. Używaj odrębnego, niskoprzywilejowanego konta `TestUser` w każdej aplikacji; hub nie tworzy kont i nie przechowuje haseł.
 
@@ -71,17 +71,17 @@ Hub budzi projekty po wejściu na stronę główną lub po kliknięciu „Obudź
 
 ## Jednorazowe logowanie SSO do projektów testowych
 
-Karty Course Platform, Escape Room, Tender AI i Warehouse Optimizer obsługują przygotowany przepływ SSO. Konto `TestUser` należy najpierw skonfigurować w aplikacji docelowej i nadać mu wyłącznie uprawnienia demonstracyjne. Gdy w Portfolio Hub skonfigurujesz sekret, przycisk karty przejdzie przez `/launch/{id}`: Hub tworzy podpisany HS256 JWT z `iss=PortfolioHub`, właściwym `aud`, `iat`, `exp` (ważność 60 sekund) i nowym losowym `jti` dla każdego logowania. Dla Course Platform `sub` jest zawsze `TestUser`.
+Karty Course Platform, Escape Room, Tender AI i Warehouse Optimizer obsługują przygotowany przepływ SSO. Konto wskazane przez `Username` należy najpierw skonfigurować w aplikacji docelowej i nadać mu wyłącznie uprawnienia demonstracyjne. Gdy w Portfolio Hub skonfigurujesz sekret oraz subject, przycisk karty przejdzie przez `/launch/{id}`: Hub tworzy podpisany HS256 JWT z `iss=PortfolioHub`, właściwym `aud`, `iat`, `exp` (ważność 60 sekund) i nowym losowym `jti` dla każdego logowania.
 Hub wysyła JWT w polu formularza `ticket` przez POST `application/x-www-form-urlencoded`; sekret służy tylko do podpisu i nigdy nie jest wysyłany. Ticket nie trafia do nagłówka Authorization ani do URL.
 
 W usłudze Portfolio Hub w Renderze ustaw dla każdej aplikacji osobny, losowy sekret o długości co najmniej 32 znaków (możesz wygenerować 64 znaki poleceniem `openssl rand -hex 32`). Skopiuj tę samą wartość do Environment Variables odpowiadającej aplikacji docelowej:
 
-- `Wake__Sso__course-platform__SharedSecret` (`sub=TestUser`; bez osobnej zmiennej username w Portfolio Hub)
-- `Wake__Sso__escape-room__SharedSecret` i `Wake__Sso__escape-room__Username` (`TestUser`)
-- `Wake__Sso__tender-ai__SharedSecret` i `Wake__Sso__tender-ai__Username` (`TestUser`)
-- `Wake__Sso__warehouse-optimizer__SharedSecret` i `Wake__Sso__warehouse-optimizer__Username` (`TestUser`)
+- `Wake__Sso__course-platform__SharedSecret` i opcjonalnie `Wake__Sso__course-platform__Username` (domyślnie `TestUser`)
+- `Wake__Sso__escape-room__SharedSecret` oraz `Wake__Sso__escape-room__Username` (`TestUser`)
+- `Wake__Sso__tender-ai__SharedSecret` oraz `Wake__Sso__tender-ai__Username` (`TestUser`)
+- `Wake__Sso__warehouse-optimizer__SharedSecret` oraz `Wake__Sso__warehouse-optimizer__Username` (`TestUser`)
 
-W backendzie Course Platform pozostaw `PortfolioHubSso__AllowedSubject=TestUser`. `PortfolioHubSso__DemoUserEmail` wskazuje istniejące konto, do którego backend mapuje subject; jeśli konto demo ma adres `demo@courseplatform.local`, ustaw tę zmienną w Course Platform na ten adres. W Portfolio Hub dla Course Platform potrzebny jest tylko `Wake__Sso__course-platform__SharedSecret`.
+W backendzie Course Platform pozostaw `PortfolioHubSso__AllowedSubject` zgodne z wartością `Wake__Sso__course-platform__Username` (domyślnie `TestUser`). `PortfolioHubSso__DemoUserEmail` wskazuje istniejące konto, do którego backend mapuje subject; jeśli konto demo ma adres `demo@courseplatform.local`, ustaw tę zmienną w Course Platform na ten adres. W Portfolio Hub dla Course Platform wymagany jest `Wake__Sso__course-platform__SharedSecret`; subject domyślnie `TestUser` można nadpisać zmienną środowiskową.
 
 Nie używaj jednego sekretu współdzielonego przez wszystkie aplikacje i nie commituj go do repozytorium. Dopóki aplikacja docelowa nie ma endpointu `/sso/consume`, przycisk prowadzi do zwykłej strony logowania. Po wdrożeniu endpointu i ustawieniu sekretu link zacznie inicjować SSO.
 
