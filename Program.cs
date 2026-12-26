@@ -47,8 +47,15 @@ app.Use(async (context, next) =>
             });
         }
 
-        await context.RequestServices.GetRequiredService<VisitTracker>()
-            .RecordVisitAsync(visitorId, context.RequestAborted);
+        try
+        {
+            await context.RequestServices.GetRequiredService<VisitTracker>()
+                .RecordVisitAsync(visitorId, context.RequestAborted);
+        }
+        catch (Exception exception)
+        {
+            app.Logger.LogWarning(exception, "Failed to record visit for the home page request");
+        }
     }
 
     await next();
