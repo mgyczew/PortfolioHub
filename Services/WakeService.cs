@@ -29,12 +29,15 @@ public sealed class WakeService(
         return true;
     }
 
-    public IReadOnlyList<ProjectStatusResponse> GetStatuses() =>
-        projectsService.GetEnabledProjects()
+    public IReadOnlyList<ProjectStatusResponse> GetStatuses()
+    {
+        var now = DateTimeOffset.UtcNow;
+        return projectsService.GetEnabledProjects()
             .Select(project => _statuses.TryGetValue(project.Id, out var status)
-                ? status
+                ? status with { Status = status.GetEffectiveStatus(now) }
                 : new ProjectStatusResponse(project.Id, "sleeping", null, null))
             .ToArray();
+    }
 
     private void WakeProject(ProjectDefinition project)
     {

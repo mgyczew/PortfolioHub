@@ -8,6 +8,7 @@ const statusLabels = {
   sleeping: { text: 'Śpi', icon: '🔴' },
   waking: { text: 'Budzi się', icon: '🟡' },
   up: { text: 'Działa', icon: '🟢' },
+  unknown: { text: 'Nieznany', icon: '⚪' },
   error: { text: 'Błąd', icon: '⚠️' }
 };
 let projects = [];

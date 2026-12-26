@@ -69,7 +69,7 @@ Subject SSO jest konfigurowany niezależnie dla każdego projektu przez `Wake__S
 
 Nie zapisuj sekretów w `projects.json` ani `appsettings.json`. Używaj odrębnego, niskoprzywilejowanego konta `TestUser` w każdej aplikacji; hub nie tworzy kont i nie przechowuje haseł.
 
-Hub budzi projekty po wejściu na stronę główną lub po kliknięciu „Obudź wszystkie” albo przycisku odświeżenia karty. Nie wykonuje cyklicznych żądań budzących. Przeglądarka odświeża zapisane statusy co minutę, maksymalnie przez 24 godziny od załadowania strony; samo pobieranie `/api/status` nie odpytuje ani nie budzi aplikacji.
+Hub budzi projekty po wejściu na stronę główną lub po kliknięciu „Obudź wszystkie” albo przycisku odświeżenia karty. Nie wykonuje cyklicznych żądań budzących. Przeglądarka odświeża zapisane statusy co minutę, maksymalnie przez 24 godziny od załadowania strony; samo pobieranie `/api/status` nie odpytuje ani nie budzi aplikacji. Status „Działa” zmienia się na „Nieznany”, gdy ostatnie sprawdzenie jest starsze niż 15 minut; w trakcie sprawdzania status „Budzi się” pozostaje bez zmian.
 
 ## Jednorazowe logowanie SSO do projektów testowych
 

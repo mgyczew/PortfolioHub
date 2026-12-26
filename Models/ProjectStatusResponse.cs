@@ -5,4 +5,10 @@ public sealed record ProjectStatusResponse(
     string Id,
     string Status,
     DateTimeOffset? LastCheckedAt,
-    long? ResponseTimeMs);
+    long? ResponseTimeMs)
+{
+    public string GetEffectiveStatus(DateTimeOffset now) =>
+        Status == "up" && (LastCheckedAt is null || LastCheckedAt < now.AddMinutes(-15))
+            ? "unknown"
+            : Status;
+}
