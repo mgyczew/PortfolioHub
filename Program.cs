@@ -55,7 +55,8 @@ app.UseRouting();
 app.UseRateLimiter();
 app.Use(async (context, next) =>
 {
-    if (HttpMethods.IsGet(context.Request.Method) && context.Request.Path == "/")
+    if (HttpMethods.IsGet(context.Request.Method) && context.Request.Path == "/" &&
+        !VisitTracker.IsBotUserAgent(context.Request.Headers.UserAgent.ToString()))
     {
         const string visitorCookieName = "portfolio_visitor";
         var visitorId = context.Request.Cookies[visitorCookieName];

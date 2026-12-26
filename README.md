@@ -101,6 +101,6 @@ Kafelek Course Platform pokazuje dostępność aplikacji, a nie to, czy konto de
 
 ## Statystyki odwiedzin
 
-Strona pokazuje liczbę unikalnych odwiedzających oraz łączną liczbę wejść. Lista jest grupowana według dat i dostępna również przez `GET /api/analytics`. Unikalna osoba jest rozpoznawana przez anonimowe, jednoroczne ciasteczko `portfolio_visitor`; adresy IP i dane osobowe nie są zapisywane. SQLite przechowuje dzienniki odwiedzin, a w bazie zapisywany jest skrót SHA-256 identyfikatora z ciasteczka zamiast jego surowej wartości.
+Strona pokazuje liczbę unikalnych odwiedzających oraz łączną liczbę wejść. Lista jest grupowana według dat i dostępna również przez `GET /api/analytics`. Oczywiste boty są pomijane na podstawie User-Agent. Unikalna osoba jest rozpoznawana przez anonimowe, jednoroczne ciasteczko `portfolio_visitor`; adresy IP i dane osobowe nie są zapisywane. SQLite przechowuje dzienniki odwiedzin, a w bazie zapisywany jest skrót SHA-256 identyfikatora z ciasteczka zamiast jego surowej wartości. Wpisy starsze niż 365 dni są usuwane; oba łączne liczniki obejmują wyłącznie zachowane odwiedziny z ostatnich 365 dni i mogą maleć, gdy starsze wpisy wygasają.
 
 Lokalna baza znajduje się w `App_Data/portfoliohub.db`. Kontener domyślnie używa `/var/data/portfoliohub.db`; na Renderze podłącz **Persistent Disk** do `/var/data`, aby dane przetrwały restart lub ponowne wdrożenie kontenera. Statystyki i statusy projektów nie są współdzielone między wieloma instancjami aplikacji; uruchamiaj jedną instancję z tym plikiem SQLite.

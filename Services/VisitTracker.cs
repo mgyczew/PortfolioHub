@@ -8,6 +8,9 @@ namespace PortfolioHub.Services;
 
 public sealed class VisitTracker
 {
+    private static readonly string[] BotUserAgentIndicators =
+        ["bot", "crawler", "spider", "slurp", "facebookexternalhit", "headlesschrome"];
+
     private readonly string _connectionString;
     private readonly ILogger<VisitTracker> _logger;
 
@@ -51,8 +54,13 @@ public sealed class VisitTracker
             CREATE INDEX IF NOT EXISTS IX_VisitEvents_VisitorIdHash ON VisitEvents (VisitorIdHash);
             """;
         await command.ExecuteNonQueryAsync(cancellationToken);
+        await DeleteExpiredVisitsAsync(connection, cancellationToken);
         _logger.LogInformation("Visit statistics database initialized");
     }
+
+    public static bool IsBotUserAgent(string? userAgent) =>
+        !string.IsNullOrWhiteSpace(userAgent) &&
+        BotUserAgentIndicators.Any(indicator => userAgent.Contains(indicator, StringComparison.OrdinalIgnoreCase));
 
     public async Task RecordVisitAsync(string visitorId, CancellationToken cancellationToken = default)
     {
@@ -74,6 +82,7 @@ public sealed class VisitTracker
     {
         await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync(cancellationToken);
+        await DeleteExpiredVisitsAsync(connection, cancellationToken);
 
         long totalVisits;
         long uniqueVisitors;
@@ -107,5 +116,17 @@ public sealed class VisitTracker
         }
 
         return new VisitStatisticsResponse(totalVisits, uniqueVisitors, days);
+    }
+
+    private static async Task DeleteExpiredVisitsAsync(
+        SqliteConnection connection,
+        CancellationToken cancellationToken)
+    {
+        var cutoffDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-365)
+            .ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM VisitEvents WHERE VisitDate < $cutoffDate;";
+        command.Parameters.AddWithValue("$cutoffDate", cutoffDate);
+        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 }
