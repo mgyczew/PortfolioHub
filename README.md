@@ -10,6 +10,8 @@ Wymagany .NET 10 SDK.
 dotnet run
 ```
 
+Uruchom testy przez `dotnet test PortfolioHub.slnx`.
+
 Adres lokalny zostanie wyświetlony w konsoli (domyślnie `http://localhost:5075`). Aplikacja odczytuje `projects.json` z katalogu projektu. Edycje pliku wymagają ponownego uruchomienia aplikacji.
 
 ### Docker

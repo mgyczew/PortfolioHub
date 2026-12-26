@@ -18,4 +18,10 @@
     <Content Update="projects.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Remove="tests/PortfolioHub.Tests/**/*.cs" />
+    <Content Remove="tests/PortfolioHub.Tests/**/*" />
+    <None Remove="tests/PortfolioHub.Tests/**/*" />
+  </ItemGroup>
+
 </Project>

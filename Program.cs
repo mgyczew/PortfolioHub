@@ -104,3 +104,5 @@ app.MapGet("/api/analytics", async Task<Microsoft.AspNetCore.Http.HttpResults.Ok
 app.MapProjectEndpoints();
 
 app.Run();
+
+public partial class Program { }
