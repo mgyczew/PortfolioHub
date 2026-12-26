@@ -8,8 +8,7 @@ const statusLabels = {
   sleeping: { text: 'Śpi', icon: '🔴' },
   waking: { text: 'Budzi się', icon: '🟡' },
   up: { text: 'Działa', icon: '🟢' },
-  error: { text: 'Błąd', icon: '⚠️' },
-  login_required: { text: 'Zaloguj się', icon: '🔐' }
+  error: { text: 'Błąd', icon: '⚠️' }
 };
 let projects = [];
 let pollTimer = null;
@@ -30,9 +29,7 @@ function renderProjects(statuses = []) {
   grid.replaceChildren();
 
   for (const project of projects) {
-    const status = project.loginRequired
-      ? 'login_required'
-      : statusById.get(project.id)?.status ?? 'sleeping';
+    const status = statusById.get(project.id)?.status ?? 'sleeping';
     const card = makeElement('article', 'project-card');
     if (project.screenshot) {
       const image = makeElement('img', 'project-image');
@@ -66,12 +63,9 @@ function renderProjects(statuses = []) {
     openLink.href = project.openUrl ?? project.url;
     openLink.target = '_blank';
     openLink.rel = 'noopener noreferrer';
-    openLink.title = project.loginRequired
-      ? 'Zaloguj się do aplikacji; automatyczne SSO nie jest skonfigurowane'
-      : status === 'up' ? 'Otwórz aplikację' : 'Pierwsze wejście może potrwać do minuty, gdy aplikacja się uruchamia';
-    if (project.loginRequired) {
-      openLink.textContent = 'Zaloguj się ↗';
-    }
+    openLink.title = status === 'up'
+      ? 'Otwórz aplikację'
+      : 'Pierwsze wejście może potrwać do minuty, gdy aplikacja się uruchamia';
     actions.append(openLink);
 
     const repoLink = makeElement('a', 'repo-link', 'Kod ↗');
@@ -127,7 +121,7 @@ function startPolling(targetId = null) {
         ? statuses.filter(status => status.id === targetId)
         : statuses;
       const finished = relevantStatuses.every(status =>
-        status.status === 'up' || status.status === 'error' || status.status === 'login_required');
+        status.status === 'up' || status.status === 'error');
       if (finished) stopPolling();
     } catch (error) {
       progressLabel.textContent = error.message;

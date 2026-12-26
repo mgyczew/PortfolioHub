@@ -40,9 +40,7 @@
     "url": "https://pythonpage.onrender.com/",
     "repoUrl": null,
     "screenshot": null,
-    "enabled": true,
-    "authType": null,
-    "loginUrl": null
+    "enabled": true
   },
   {
     "id": "tender-ai",

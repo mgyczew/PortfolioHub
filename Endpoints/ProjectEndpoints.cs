@@ -11,8 +11,7 @@ public static class ProjectEndpoints
                 TypedResults.Ok(projectsService.GetEnabledProjects().Select(project =>
                     new ProjectResponse(project.Id, project.Name, project.Description, project.Tech,
                         project.Url, project.RepoUrl, project.Screenshot,
-                        ssoLaunchService.GetLaunchPath(project) ?? project.Url,
-                        project.SsoEndpoint is not null && !ssoLaunchService.HasCredentials(project))).ToArray()))
+                        ssoLaunchService.GetLaunchPath(project) ?? project.Url)).ToArray()))
             .WithName("GetProjects")
             .WithSummary("List enabled portfolio projects")
             .Produces<ProjectResponse[]>(StatusCodes.Status200OK);

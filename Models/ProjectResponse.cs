@@ -9,5 +9,4 @@ public sealed record ProjectResponse(
     string Url,
     string? RepoUrl,
     string? Screenshot,
-    string OpenUrl,
-    bool LoginRequired);
+    string OpenUrl);

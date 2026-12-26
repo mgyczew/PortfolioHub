@@ -9,8 +9,5 @@ public sealed record ProjectDefinition(
     string? RepoUrl = null,
     string? Screenshot = null,
     bool Enabled = true,
-    string? AuthType = null,
-    string? LoginUrl = null,
-    string? LoginFieldName = null,
     string? SsoEndpoint = null,
     string? WakeUrl = null);

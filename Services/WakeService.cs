@@ -1,8 +1,5 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
-using System.Text;
 using PortfolioHub.Models;
 
 namespace PortfolioHub.Services;
@@ -10,7 +7,6 @@ namespace PortfolioHub.Services;
 public sealed class WakeService(
     IProjectsService projectsService,
     IHttpClientFactory httpClientFactory,
-    IConfiguration configuration,
     ILogger<WakeService> logger) : IWakeService
 {
     private readonly ConcurrentDictionary<string, ProjectStatusResponse> _statuses = new(StringComparer.OrdinalIgnoreCase);
@@ -63,20 +59,7 @@ public sealed class WakeService(
         var stopwatch = Stopwatch.StartNew();
         try
         {
-            var username = configuration[$"Wake:Credentials:{project.Id}:Username"];
-            var password = configuration[$"Wake:Credentials:{project.Id}:Password"];
-
-            if (project.AuthType is not null &&
-                (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password)))
-            {
-                stopwatch.Stop();
-                _statuses[project.Id] = new ProjectStatusResponse(
-                    project.Id, "login_required", DateTimeOffset.UtcNow, stopwatch.ElapsedMilliseconds);
-                logger.LogInformation("Project {ProjectId} requires login credentials", project.Id);
-                return;
-            }
-
-            using var response = await WakeProjectRequestAsync(project, username, password);
+            using var response = await WakeProjectRequestAsync(project);
             stopwatch.Stop();
             var status = response.IsSuccessStatusCode ? "up" : "error";
             _statuses[project.Id] = new ProjectStatusResponse(
@@ -112,10 +95,7 @@ public sealed class WakeService(
         }
     }
 
-    private async Task<HttpResponseMessage> WakeProjectRequestAsync(
-        ProjectDefinition project,
-        string? username,
-        string? password)
+    private async Task<HttpResponseMessage> WakeProjectRequestAsync(ProjectDefinition project)
     {
         var client = httpClientFactory.CreateClient("ProjectWake");
 
@@ -130,34 +110,6 @@ public sealed class WakeService(
             wakeResponse.Dispose();
         }
 
-        if (string.Equals(project.AuthType, "form", StringComparison.OrdinalIgnoreCase))
-        {
-            var baseUri = new Uri(project.Url);
-            var loginUri = new Uri(baseUri, project.LoginUrl ?? "/login");
-            var loginFieldName = project.LoginFieldName ?? "username";
-            var credentials = new Dictionary<string, string>
-            {
-                [loginFieldName] = username!,
-                ["password"] = password!
-            };
-
-            using var loginResponse = await client.PostAsJsonAsync(loginUri, credentials);
-            if (!loginResponse.IsSuccessStatusCode)
-                return loginResponse;
-
-            using var rootResponse = await client.GetAsync(project.Url,
-                HttpCompletionOption.ResponseHeadersRead);
-            return rootResponse;
-        }
-
-        using var request = new HttpRequestMessage(HttpMethod.Get, project.Url);
-        if (string.Equals(project.AuthType, "basic", StringComparison.OrdinalIgnoreCase) &&
-            !string.IsNullOrWhiteSpace(username) && !string.IsNullOrWhiteSpace(password))
-        {
-            var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{username}:{password}"));
-            request.Headers.Authorization = new AuthenticationHeaderValue("Basic", encoded);
-        }
-
-        return await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        return await client.GetAsync(project.Url, HttpCompletionOption.ResponseHeadersRead);
     }
 }
