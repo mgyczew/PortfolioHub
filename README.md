@@ -83,7 +83,7 @@ W usłudze Portfolio Hub w Renderze ustaw dla każdej aplikacji osobny, losowy s
 
 W backendzie Course Platform pozostaw `PortfolioHubSso__AllowedSubject` zgodne z wartością `Wake__Sso__course-platform__Username` (domyślnie `TestUser`). `PortfolioHubSso__DemoUserEmail` wskazuje istniejące konto, do którego backend mapuje subject; jeśli konto demo ma adres `demo@courseplatform.local`, ustaw tę zmienną w Course Platform na ten adres. W Portfolio Hub dla Course Platform wymagany jest `Wake__Sso__course-platform__SharedSecret`; subject domyślnie `TestUser` można nadpisać zmienną środowiskową.
 
-Nie używaj jednego sekretu współdzielonego przez wszystkie aplikacje i nie commituj go do repozytorium. Dopóki aplikacja docelowa nie ma endpointu `/sso/consume`, przycisk prowadzi do zwykłej strony logowania. Po wdrożeniu endpointu i ustawieniu sekretu link zacznie inicjować SSO.
+Nie używaj jednego sekretu współdzielonego przez wszystkie aplikacje i nie commituj go do repozytorium. Gdy sekret, subject oraz `ssoEndpoint` są skonfigurowane, przycisk zawsze uruchamia przepływ SSO i wysyła ticket do skonfigurowanego adresu. Hub nie sprawdza, czy aplikacja docelowa wdrożyła `/sso/consume`, ani nie przełącza się wtedy na zwykłą stronę logowania; bez tego endpointu aplikacja docelowa nie zaloguje użytkownika.
 
 ### Co dodać w każdej aplikacji docelowej
 
