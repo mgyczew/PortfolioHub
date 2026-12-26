@@ -122,7 +122,7 @@ public sealed class VisitTracker
         SqliteConnection connection,
         CancellationToken cancellationToken)
     {
-        var cutoffDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-365)
+        var cutoffDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-364)
             .ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         await using var command = connection.CreateCommand();
         command.CommandText = "DELETE FROM VisitEvents WHERE VisitDate < $cutoffDate;";
