@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using PortfolioHub.Endpoints;
 using PortfolioHub.Models;
 using PortfolioHub.Services;
@@ -9,6 +10,20 @@ builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("wake-by-ip", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+});
 
 builder.Services.AddSingleton<IProjectsService, ProjectsService>();
 builder.Services.AddSingleton<IWakeService, WakeService>();
@@ -27,6 +42,8 @@ await app.Services.GetRequiredService<VisitTracker>().InitializeAsync();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseRouting();
+app.UseRateLimiter();
 app.Use(async (context, next) =>
 {
     if (HttpMethods.IsGet(context.Request.Method) && context.Request.Path == "/")

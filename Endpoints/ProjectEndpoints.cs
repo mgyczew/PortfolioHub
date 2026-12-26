@@ -21,7 +21,8 @@ public static class ProjectEndpoints
                 TypedResults.Accepted("/api/status", new WakeRequestResponse(wakeService.WakeAll())))
             .WithName("WakeAllProjects")
             .WithSummary("Wake all enabled projects without waiting for their responses")
-            .Produces<WakeRequestResponse>(StatusCodes.Status202Accepted);
+            .Produces<WakeRequestResponse>(StatusCodes.Status202Accepted)
+            .RequireRateLimiting("wake-by-ip");
 
         app.MapPost("/api/wake/{id}",
                 Microsoft.AspNetCore.Http.HttpResults.Results<
@@ -34,7 +35,8 @@ public static class ProjectEndpoints
             .WithName("WakeProject")
             .WithSummary("Wake one enabled project by its configured ID")
             .Produces<WakeRequestResponse>(StatusCodes.Status202Accepted)
-            .Produces(StatusCodes.Status404NotFound);
+            .Produces(StatusCodes.Status404NotFound)
+            .RequireRateLimiting("wake-by-ip");
 
         app.MapGet("/api/status", (IWakeService wakeService) =>
                 TypedResults.Ok(wakeService.GetStatuses().ToArray()))
@@ -53,7 +55,8 @@ public static class ProjectEndpoints
             .WithSummary("Wake the configured backend and create a one-time SSO ticket when it is ready")
             .Produces<SsoLaunchTicket>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .RequireRateLimiting("wake-by-ip");
     }
 
     private static IResult LaunchProject(
