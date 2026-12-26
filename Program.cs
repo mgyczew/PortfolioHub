@@ -52,7 +52,7 @@ app.Use(async (context, next) =>
 {
     if (context.Request.Path == "/healthz")
     {
-        var forwardedForEntryCount = context.Request.Headers.XForwardedFor
+        var forwardedForEntryCount = context.Request.Headers["X-Forwarded-For"]
             .ToString()
             .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Length;
