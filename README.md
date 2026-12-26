@@ -1,6 +1,6 @@
 # Portfolio Hub
 
-Portfolio Michała z kartami aplikacji hostowanych na Render.com. Przy wejściu na stronę hub wysyła żądania budzące skonfigurowane projekty; aplikacje otwierają się w osobnych kartach.
+Portfolio Michała z kartami aplikacji hostowanych na Render.com. Projekty są budzone przy wejściu na stronę lub po kliknięciu przycisku budzenia; aplikacje otwierają się w osobnych kartach.
 
 ## Uruchomienie lokalne
 
@@ -39,7 +39,7 @@ Dodaj obiekt do tablicy w `projects.json`:
 }
 ```
 
-`id` musi być unikalne; `url` musi być bezwzględnym adresem HTTP(S). `repoUrl`, `screenshot` i `wakeUrl` są opcjonalne. `wakeUrl` to dodatkowy adres HTTPS do budzenia osobnego backendu przed frontendem (np. dla Course Platform). Umieść zrzuty ekranu w `wwwroot/img`. Ustaw `enabled` na `false`, aby ukryć projekt i wyłączyć jego pingowanie bez usuwania konfiguracji.
+`id` musi być unikalne; `url` musi być bezwzględnym adresem HTTP(S). `repoUrl`, `screenshot` i `wakeUrl` są opcjonalne. `wakeUrl` to dodatkowy adres HTTPS do budzenia osobnego backendu przed frontendem (np. dla Course Platform). Umieść zrzuty ekranu w `wwwroot/img`. Ustaw `enabled` na `false`, aby ukryć projekt i wyłączyć jego budzenie bez usuwania konfiguracji.
 
 ## Wdrożenie na Render
 
@@ -55,7 +55,6 @@ Dodaj obiekt do tablicy w `projects.json`:
 Domyślne wartości można nadpisać standardowymi zmiennymi środowiskowymi ASP.NET Core:
 
 - `Wake__TimeoutSeconds` — timeout żądania budzącego (domyślnie 90 sekund).
-- `Wake__BackgroundIntervalMinutes` — odstęp między ciągłymi sprawdzeniami dostępności projektów (domyślnie 10 minut).
 - `ASPNETCORE_HTTP_PORTS` — port nasłuchiwania (kontener domyślnie używa `8080`). Można go nadpisać zmienną `ASPNETCORE_URLS`.
 - `Data__DatabasePath` — ścieżka do pliku SQLite (domyślnie w Dockerze `/var/data/portfoliohub.db`; lokalnie `App_Data/portfoliohub.db`). Na Renderze ustaw dysk trwały zamontowany w `/var/data`.
 
@@ -68,7 +67,7 @@ Dla Course Platform subject SSO jest zawsze `TestUser`; pozostałe chronione pro
 
 Nie zapisuj sekretów w `projects.json` ani `appsettings.json`. Używaj odrębnego, niskoprzywilejowanego konta `TestUser` w każdej aplikacji; hub nie tworzy kont i nie przechowuje haseł.
 
-Hub sprawdza dostępność projektów zaraz po uruchomieniu, a następnie cyklicznie co `Wake__BackgroundIntervalMinutes` (domyślnie co 10 minut), niezależnie od tego, czy ktoś odwiedza portfolio. Przeglądarka odświeża widoczne statusy co 30 sekund. Pamiętaj, że jeśli hosting uśpi lub zatrzyma sam Portfolio Hub, jego proces w tle również przestanie pingować projekty; ciągłość zależy więc od tego, czy Hub pozostaje uruchomiony.
+Hub budzi projekty po wejściu na stronę główną lub po kliknięciu „Obudź wszystkie” albo przycisku odświeżenia karty. Nie wykonuje cyklicznych żądań budzących. Przeglądarka odświeża wyświetlane statusy co 30 sekund; samo pobieranie statusów nie budzi aplikacji.
 
 ## Jednorazowe logowanie SSO do projektów testowych
 
