@@ -11,9 +11,9 @@ const statusLabels = {
   error: { text: 'Błąd', icon: '⚠️' }
 };
 let projects = [];
+const statusBadges = new Map();
 let pollTimer = null;
 let statusRefreshTimer = null;
-let isWaking = false;
 
 document.querySelector('#year').textContent = new Date().getFullYear();
 
@@ -24,12 +24,18 @@ function makeElement(tag, className, text) {
   return element;
 }
 
-function renderProjects(statuses = []) {
-  const statusById = new Map(statuses.map(status => [status.id, status]));
+function updateStatusBadge(badge, status) {
+  const label = statusLabels[status] ?? { text: status, icon: '⚪' };
+  badge.dataset.status = status;
+  badge.setAttribute('aria-label', `Status: ${label.text}`);
+  badge.replaceChildren(makeElement('span', '', label.icon), document.createTextNode(label.text));
+}
+
+function renderProjects() {
+  statusBadges.clear();
   grid.replaceChildren();
 
   for (const project of projects) {
-    const status = statusById.get(project.id)?.status ?? 'sleeping';
     const card = makeElement('article', 'project-card');
     if (project.screenshot) {
       const image = makeElement('img', 'project-image');
@@ -47,10 +53,8 @@ function renderProjects(statuses = []) {
     const topline = makeElement('div', 'project-topline');
     topline.append(makeElement('h3', '', project.name));
     const badge = makeElement('span', 'status-badge');
-    badge.dataset.status = status;
-    badge.setAttribute('aria-label', `Status: ${statusLabels[status]?.text ?? status}`);
-    badge.append(makeElement('span', '', statusLabels[status]?.icon ?? '⚪'));
-    badge.append(document.createTextNode(statusLabels[status]?.text ?? status));
+    updateStatusBadge(badge, 'sleeping');
+    statusBadges.set(project.id, badge);
     topline.append(badge);
     body.append(topline, makeElement('p', 'project-description', project.description));
 
@@ -87,14 +91,20 @@ function renderProjects(statuses = []) {
   }
 }
 
+function updateProjectStatuses(statuses) {
+  const statusById = new Map(statuses.map(status => [status.id, status]));
+  for (const project of projects) {
+    const badge = statusBadges.get(project.id);
+    if (badge) updateStatusBadge(badge, statusById.get(project.id)?.status ?? 'sleeping');
+  }
+}
+
 function updateProgress(statuses) {
   const upCount = statuses.filter(status => status.status === 'up').length;
   const total = projects.length;
   progressPanel.hidden = total === 0;
   progressCount.textContent = `${upCount} z ${total}`;
-  progressLabel.textContent = isWaking && statuses.some(status => status.status === 'waking')
-    ? `Obudzono ${upCount} z ${total} aplikacji`
-    : `Obudzono ${upCount} z ${total} aplikacji`;
+  progressLabel.textContent = `Obudzono ${upCount} z ${total} aplikacji`;
   progressFill.style.width = `${total ? (upCount / total) * 100 : 0}%`;
 }
 
@@ -102,7 +112,7 @@ async function getStatuses() {
   const response = await fetch('/api/status', { cache: 'no-store' });
   if (!response.ok) throw new Error('Nie udało się pobrać statusów.');
   const statuses = await response.json();
-  renderProjects(statuses);
+  updateProjectStatuses(statuses);
   updateProgress(statuses);
   return statuses;
 }
@@ -111,7 +121,6 @@ function startPolling(targetId = null) {
   if (pollTimer) clearInterval(pollTimer);
   if (statusRefreshTimer) clearInterval(statusRefreshTimer);
   statusRefreshTimer = null;
-  isWaking = true;
   wakeAllButton.disabled = true;
 
   const poll = async () => {
@@ -136,7 +145,6 @@ function startPolling(targetId = null) {
 function stopPolling() {
   if (pollTimer) clearInterval(pollTimer);
   pollTimer = null;
-  isWaking = false;
   wakeAllButton.disabled = false;
   startStatusRefresh();
 }
