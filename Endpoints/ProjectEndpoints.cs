@@ -7,13 +7,30 @@ public static class ProjectEndpoints
 {
     public static void MapProjectEndpoints(this WebApplication app)
     {
-        app.MapGet("/api/projects", (IProjectsService projectsService, SsoLaunchService ssoLaunchService) =>
-                TypedResults.Ok(projectsService.GetEnabledProjects().Select(project =>
-                    new ProjectResponse(project.Id, project.Name, project.Description, project.Tech,
+        app.MapGet("/api/projects", async (
+                IProjectsService projectsService,
+                IGitHubRepositoryMetadataService githubMetadataService,
+                SsoLaunchService ssoLaunchService,
+                CancellationToken cancellationToken) =>
+            {
+                var projects = projectsService.GetEnabledProjects();
+                var projectResponses = await Task.WhenAll(projects.Select(async project =>
+                {
+                    var metadata = await githubMetadataService.GetMetadataAsync(project.RepoUrl, cancellationToken);
+                    var description = string.IsNullOrWhiteSpace(metadata?.Description)
+                        ? project.Description
+                        : metadata.Description;
+                    var tech = metadata?.Languages is { Count: > 0 } languages ? languages : project.Tech;
+
+                    return new ProjectResponse(project.Id, project.Name, description, tech,
                         project.Url, project.RepoUrl, project.Screenshot,
-                        ssoLaunchService.GetLaunchPath(project) ?? project.Url)).ToArray()))
+                        ssoLaunchService.GetLaunchPath(project) ?? project.Url);
+                }));
+
+                return TypedResults.Ok(projectResponses);
+            })
             .WithName("GetProjects")
-            .WithSummary("List enabled portfolio projects")
+            .WithSummary("List enabled portfolio projects with GitHub repository descriptions and languages")
             .Produces<ProjectResponse[]>(StatusCodes.Status200OK);
 
         app.MapPost("/api/wake", (IWakeService wakeService) =>

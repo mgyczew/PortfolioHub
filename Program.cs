@@ -34,6 +34,15 @@ builder.Services.AddRateLimiter(options =>
 });
 
 builder.Services.AddSingleton<IProjectsService, ProjectsService>();
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient<IGitHubRepositoryMetadataService, GitHubRepositoryMetadataService>(client =>
+{
+    client.BaseAddress = new Uri("https://api.github.com/");
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("PortfolioHub/1.0");
+    client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+    client.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
+    client.Timeout = TimeSpan.FromSeconds(5);
+});
 builder.Services.AddSingleton<IWakeService, WakeService>();
 builder.Services.AddSingleton<VisitTracker>();
 builder.Services.AddSingleton<SsoLaunchService>();

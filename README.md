@@ -41,7 +41,7 @@ Dodaj obiekt do tablicy w `projects.json`:
 }
 ```
 
-`id` musi być unikalne; `url` musi być bezwzględnym adresem HTTP(S). `repoUrl`, `screenshot` i `wakeUrl` są opcjonalne. `wakeUrl` to dodatkowy adres HTTPS do budzenia osobnego backendu przed frontendem (np. dla Course Platform). Umieść zrzuty ekranu w `wwwroot/img`. Ustaw `enabled` na `false`, aby ukryć projekt i wyłączyć jego budzenie bez usuwania konfiguracji.
+`id` musi być unikalne; `url` musi być bezwzględnym adresem HTTP(S). `repoUrl`, `screenshot` i `wakeUrl` są opcjonalne. Dla publicznego repozytorium GitHub Hub automatycznie pobiera opis oraz listę języków z GitHub API; języki są wyświetlane jako technologie, a skonfigurowane wartości `description` i `tech` pozostają zapasowe, gdy repozytorium lub API nie udostępnia danych. Wynik jest cache'owany przez 6 godzin. `wakeUrl` to dodatkowy adres HTTPS do budzenia osobnego backendu przed frontendem (np. dla Course Platform). Umieść zrzuty ekranu w `wwwroot/img`. Ustaw `enabled` na `false`, aby ukryć projekt i wyłączyć jego budzenie bez usuwania konfiguracji.
 
 ## Wdrożenie na Render
 
