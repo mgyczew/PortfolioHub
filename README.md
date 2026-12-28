@@ -23,6 +23,8 @@ docker run --rm -p 8080:8080 portfolio-hub
 
 Następnie otwórz `http://localhost:8080`.
 
+Po każdym pushu na `master`, jeśli build i testy przejdą poprawnie, GitHub Actions publikuje obraz do GitHub Container Registry: `ghcr.io/mgyczew/portfoliohub`. Dostępne tagi: `latest` oraz skrót commita.
+
 ## Dodawanie projektu
 
 Dodaj obiekt do tablicy w `projects.json`:
