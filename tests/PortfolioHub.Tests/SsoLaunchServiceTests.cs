@@ -66,6 +66,77 @@ public sealed class SsoLaunchServiceTests
     }
 
     [TestMethod]
+    public void InvestorChatUsesRequestedSecretSettingAndKeepsExistingAudience()
+    {
+        var secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Wake:Sso:InvestorChat:Username"] = "TestUser",
+                ["Wake:Sso:InvestorChat:SharedSecret"] = secret
+            })
+            .Build();
+        var project = new ProjectDefinition(
+            "investor-chat",
+            "InvestorChat",
+            "A project used by the SSO test.",
+            Array.Empty<string>(),
+            "https://investorchat.example/",
+            SsoEndpoint: "https://investorchat.example/sso/consume");
+        using var clientFactory = new TestHttpClientFactory();
+        var service = new SsoLaunchService(
+            configuration,
+            clientFactory,
+            new TestWebHostEnvironment(FindRepositoryRoot()),
+            NullLogger<SsoLaunchService>.Instance);
+
+        var launch = service.CreateTicket(project);
+
+        Assert.IsNotNull(launch);
+        var segments = launch.Ticket.Split('.');
+        using var payload = JsonDocument.Parse(Base64UrlDecode(segments[1]));
+        Assert.AreEqual("investor-chat", payload.RootElement.GetProperty("aud").GetString());
+        Assert.AreEqual("TestUser", payload.RootElement.GetProperty("sub").GetString());
+        Assert.IsTrue(HasValidSignature(launch.Ticket, Encoding.UTF8.GetBytes(secret)));
+    }
+
+    [TestMethod]
+    public void TextAnalyzerWithAIUsesDisplayNameSettingAndKeepsExistingAudience()
+    {
+        var secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Wake:Sso:TextAnalyzerWithAI:Username"] = "TestUser",
+                ["Wake:Sso:TextAnalyzerWithAI:SharedSecret"] = secret
+            })
+            .Build();
+        var project = new ProjectDefinition(
+            "tender-ai",
+            "TextAnalyzerWithAI",
+            "A project used by the SSO test.",
+            Array.Empty<string>(),
+            "https://textanalyzerwithai.onrender.com/",
+            SsoEndpoint: "https://textanalyzerwithai.onrender.com/sso/consume");
+        using var clientFactory = new TestHttpClientFactory();
+        var service = new SsoLaunchService(
+            configuration,
+            clientFactory,
+            new TestWebHostEnvironment(FindRepositoryRoot()),
+            NullLogger<SsoLaunchService>.Instance);
+
+        var launch = service.CreateTicket(project);
+
+        Assert.IsNotNull(launch);
+        Assert.AreEqual("https://textanalyzerwithai.onrender.com/sso/consume", launch.Action);
+        var segments = launch.Ticket.Split('.');
+        using var payload = JsonDocument.Parse(Base64UrlDecode(segments[1]));
+        Assert.AreEqual("tender-ai", payload.RootElement.GetProperty("aud").GetString());
+        Assert.AreEqual("TestUser", payload.RootElement.GetProperty("sub").GetString());
+        Assert.IsTrue(HasValidSignature(launch.Ticket, Encoding.UTF8.GetBytes(secret)));
+    }
+
+    [TestMethod]
     public async Task PrepareLaunchRetriesSleepingFrontendBeforeCreatingTicket()
     {
         var attempts = 0;

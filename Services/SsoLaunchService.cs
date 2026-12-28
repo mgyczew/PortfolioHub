@@ -29,13 +29,21 @@ public sealed class SsoLaunchService(
 
     public bool HasCredentials(ProjectDefinition project)
     {
-        var secret = configuration[$"Wake:Sso:{project.Id}:SharedSecret"];
-        var subject = configuration[$"Wake:Sso:{project.Id}:Username"];
+        var ssoConfigurationId = GetSsoConfigurationId(project);
+        var secret = configuration[$"Wake:Sso:{ssoConfigurationId}:SharedSecret"];
+        var subject = configuration[$"Wake:Sso:{ssoConfigurationId}:Username"];
         return project.SsoEndpoint is not null &&
                !string.IsNullOrWhiteSpace(subject) &&
                !string.IsNullOrWhiteSpace(secret) &&
                Encoding.UTF8.GetByteCount(secret) >= 32;
     }
+
+    private static string GetSsoConfigurationId(ProjectDefinition project) => project.Id switch
+    {
+        "investor-chat" => "InvestorChat",
+        "tender-ai" => "TextAnalyzerWithAI",
+        _ => project.Id
+    };
 
     public async Task<SsoLaunchTicket?> PrepareLaunchAsync(
         ProjectDefinition project,
@@ -195,8 +203,9 @@ public sealed class SsoLaunchService(
             return null;
 
         var now = DateTimeOffset.UtcNow;
-        var subject = configuration[$"Wake:Sso:{project.Id}:Username"]!;
-        var secret = configuration[$"Wake:Sso:{project.Id}:SharedSecret"]!;
+        var ssoConfigurationId = GetSsoConfigurationId(project);
+        var subject = configuration[$"Wake:Sso:{ssoConfigurationId}:Username"]!;
+        var secret = configuration[$"Wake:Sso:{ssoConfigurationId}:SharedSecret"]!;
         var header = Base64UrlEncode(JsonSerializer.SerializeToUtf8Bytes(new { alg = "HS256", typ = "JWT" }, JsonOptions));
         var payload = Base64UrlEncode(JsonSerializer.SerializeToUtf8Bytes(new
         {

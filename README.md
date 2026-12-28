@@ -72,10 +72,11 @@ Subject SSO jest konfigurowany niezależnie dla każdego projektu przez `Wake__S
 
 - `Wake__Sso__course-platform__SharedSecret` oraz opcjonalnie `Wake__Sso__course-platform__Username` (domyślnie `TestUser`)
 - `Wake__Sso__escape-room__SharedSecret` i `Wake__Sso__escape-room__Username` (domyślnie `TestUser`)
-- `Wake__Sso__tender-ai__SharedSecret` i `Wake__Sso__tender-ai__Username` (domyślnie `TestUser`)
+- `Wake__Sso__TextAnalyzerWithAI__SharedSecret` i `Wake__Sso__TextAnalyzerWithAI__Username` (domyślnie `TestUser`)
 - `Wake__Sso__warehouse-optimizer__SharedSecret` i `Wake__Sso__warehouse-optimizer__Username` (domyślnie `TestUser`)
+- `Wake__Sso__InvestorChat__SharedSecret` i opcjonalnie `Wake__Sso__InvestorChat__Username` (`TestUser`)
 
-Nie zapisuj sekretów w `projects.json` ani `appsettings.json`. Używaj odrębnego, niskoprzywilejowanego konta `TestUser` w każdej aplikacji; hub nie tworzy kont i nie przechowuje haseł.
+Nie zapisuj sekretów w `projects.json` ani `appsettings.json`. Używaj odrębnego, niskoprzywilejowanego konta `TestUser` w każdej aplikacji; hub nie tworzy kont i nie przechowuje haseł. Dla TextAnalyzerWithAI techniczne ID projektu i wartość `aud` pozostają `tender-ai`; klucz konfiguracji SSO to `TextAnalyzerWithAI`.
 
 Hub budzi projekty po wejściu na stronę główną lub po kliknięciu „Obudź wszystkie” albo przycisku odświeżenia karty. Nie wykonuje cyklicznych żądań budzących. Przeglądarka odświeża zapisane statusy co minutę, maksymalnie przez 24 godziny od załadowania strony; samo pobieranie `/api/status` nie odpytuje ani nie budzi aplikacji. Status „Działa” zmienia się na „Nieznany”, gdy ostatnie sprawdzenie jest starsze niż 15 minut; w trakcie sprawdzania status „Budzi się” pozostaje bez zmian.
 
@@ -88,8 +89,11 @@ W usłudze Portfolio Hub w Renderze ustaw dla każdej aplikacji osobny, losowy s
 
 - `Wake__Sso__course-platform__SharedSecret` i opcjonalnie `Wake__Sso__course-platform__Username` (domyślnie `TestUser`)
 - `Wake__Sso__escape-room__SharedSecret` oraz `Wake__Sso__escape-room__Username` (`TestUser`)
-- `Wake__Sso__tender-ai__SharedSecret` oraz `Wake__Sso__tender-ai__Username` (`TestUser`)
+- `Wake__Sso__TextAnalyzerWithAI__SharedSecret` oraz `Wake__Sso__TextAnalyzerWithAI__Username` (`TestUser`)
 - `Wake__Sso__warehouse-optimizer__SharedSecret` oraz `Wake__Sso__warehouse-optimizer__Username` (`TestUser`)
+- `Wake__Sso__InvestorChat__SharedSecret` oraz opcjonalnie `Wake__Sso__InvestorChat__Username` (`TestUser`)
+
+W InvestorChat ustaw `PortfolioHubSso__SharedSecret` na tę samą wartość i skonfiguruj `PortfolioHubSso__AllowedSubject` oraz `PortfolioHubSso__DemoUserName` zgodnie z dokumentacją tej aplikacji.
 
 W backendzie Course Platform pozostaw `PortfolioHubSso__AllowedSubject` zgodne z wartością `Wake__Sso__course-platform__Username` (domyślnie `TestUser`). `PortfolioHubSso__DemoUserEmail` wskazuje istniejące konto, do którego backend mapuje subject; jeśli konto demo ma adres `demo@courseplatform.local`, ustaw tę zmienną w Course Platform na ten adres. W Portfolio Hub dla Course Platform wymagany jest `Wake__Sso__course-platform__SharedSecret`; subject domyślnie `TestUser` można nadpisać zmienną środowiskową.
 
