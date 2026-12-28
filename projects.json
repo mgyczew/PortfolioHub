@@ -63,5 +63,16 @@
     "screenshot": null,
     "enabled": true,
     "ssoEndpoint": "https://warehouseoptimizer.onrender.com/sso/consume"
+  },
+  {
+    "id": "investor-chat",
+    "name": "InvestorChat",
+    "description": "Czat wspierający analizę i komunikację inwestorską.",
+    "tech": [ "AI", "Chat" ],
+    "url": "https://investorchat.onrender.com/",
+    "repoUrl": "https://github.com/mgyczew/InvestorChat",
+    "screenshot": null,
+    "enabled": true,
+    "ssoEndpoint": "https://investorchat.onrender.com/sso/consume"
   }
 ]
